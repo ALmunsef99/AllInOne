@@ -26,7 +26,7 @@ final class NotificationManager: NSObject, UNUserNotificationCenterDelegate {
 
     // MARK: - أدوات عامة
 
-    private func add(id: String, title: String, body: String, sound: UNNotificationSound?, trigger: UNNotificationTrigger, category: String? = nil, userInfo: [String: Any] = [:]) {
+    private func add(id: String, title: String, body: String, sound: UNNotificationSound?, trigger: UNNotificationTrigger, category: String? = nil, userInfo: [AnyHashable: Any] = [:]) {
         let content = UNMutableNotificationContent()
         content.title = title
         content.body = body
@@ -78,7 +78,7 @@ final class NotificationManager: NSObject, UNUserNotificationCenterDelegate {
             : UNNotificationSound(named: UNNotificationSoundName(alarm.soundName))
         let title = "⏰ المنبه"
         let body = alarm.label.isEmpty ? String(format: "%02d:%02d", alarm.hour, alarm.minute) : alarm.label
-        let info: [String: Any] = ["alarmSound": alarm.soundName, "alarmBody": body]
+        let info: [AnyHashable: Any] = ["alarmSound": alarm.soundName, "alarmBody": body]
         let count = max(0, min(alarm.followUps, 4))
 
         if alarm.repeatDays.isEmpty {

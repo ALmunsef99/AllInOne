@@ -1,0 +1,8 @@
+# ملفات تتولد تلقائياً
+*.xcodeproj
+build/
+output/
+DerivedData/
+.DS_Store
+xcuserdata/
+*.ipa

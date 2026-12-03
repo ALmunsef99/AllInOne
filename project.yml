@@ -1,0 +1,55 @@
+# ملف تعريف المشروع لأداة XcodeGen
+# الـ workflow يحوّل هذا الملف تلقائياً إلى AllInOne.xcodeproj على سيرفر macOS
+name: AllInOne
+options:
+  bundleIdPrefix: com.myapps
+  developmentLanguage: ar
+  deploymentTarget:
+    iOS: "17.0"
+  createIntermediateGroups: true
+
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    TARGETED_DEVICE_FAMILY: "1"
+    IPHONEOS_DEPLOYMENT_TARGET: "17.0"
+    GENERATE_INFOPLIST_FILE: NO
+    CODE_SIGN_STYLE: Manual
+    DEVELOPMENT_TEAM: ""
+    ENABLE_USER_SCRIPT_SANDBOXING: NO
+
+targets:
+  AllInOne:
+    type: application
+    platform: iOS
+    sources:
+      - path: AllInOne
+      - path: Shared
+    settings:
+      base:
+        PRODUCT_NAME: AllInOne
+        PRODUCT_BUNDLE_IDENTIFIER: com.myapps.allinone
+        INFOPLIST_FILE: Config/AllInOne-Info.plist
+        CODE_SIGN_ENTITLEMENTS: Config/AllInOne.entitlements
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+    dependencies:
+      - target: AllInOneWidget
+        embed: true
+    scheme: {}
+
+  AllInOneWidget:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: AllInOneWidget
+      - path: Shared
+    settings:
+      base:
+        PRODUCT_NAME: AllInOneWidget
+        PRODUCT_BUNDLE_IDENTIFIER: com.myapps.allinone.widget
+        INFOPLIST_FILE: Config/AllInOneWidget-Info.plist
+        CODE_SIGN_ENTITLEMENTS: Config/AllInOneWidget.entitlements
+        SKIP_INSTALL: YES

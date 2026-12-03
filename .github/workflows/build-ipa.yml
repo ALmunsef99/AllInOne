@@ -1,0 +1,68 @@
+# بناء ملف IPA غير موقّع للتطبيق — يعمل يدوياً فقط من تبويب Actions
+name: Build unsigned IPA
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: Build iOS app
+    runs-on: macos-15
+    timeout-minutes: 45
+
+    steps:
+      - name: 1) Checkout - تحميل الكود
+        uses: actions/checkout@v4
+
+      - name: 2) Show Xcode version - عرض نسخة Xcode
+        run: |
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
+
+      - name: 3) Install XcodeGen - تثبيت أداة توليد المشروع
+        run: brew install xcodegen
+
+      - name: 4) Generate Xcode project - توليد ملف المشروع
+        run: xcodegen generate --spec project.yml
+
+      - name: 5) Build - بناء التطبيق بدون توقيع
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project AllInOne.xcodeproj \
+            -scheme AllInOne \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build
+
+      - name: 6) Add entitlements (ad-hoc) - إضافة صلاحيات App Group
+        # توقيع "ad-hoc" فارغ فقط حتى تُحفظ الصلاحيات داخل الملف، و SideStore يعيد التوقيع لاحقاً بحسابك
+        run: |
+          APP="build/Build/Products/Release-iphoneos/AllInOne.app"
+          codesign --force --sign - --timestamp=none \
+            --entitlements Config/AllInOneWidget.entitlements \
+            "$APP/PlugIns/AllInOneWidget.appex"
+          codesign --force --sign - --timestamp=none \
+            --entitlements Config/AllInOne.entitlements \
+            "$APP"
+          codesign -d --entitlements - "$APP" || true
+
+      - name: 7) Export IPA - تجهيز ملف IPA
+        run: |
+          mkdir -p output/Payload
+          cp -R build/Build/Products/Release-iphoneos/AllInOne.app output/Payload/
+          cd output
+          zip -qry AllInOne.ipa Payload
+          ls -lh AllInOne.ipa
+
+      - name: 8) Upload artifact - رفع الملف للتحميل
+        uses: actions/upload-artifact@v4
+        with:
+          name: AllInOne-ipa
+          path: output/AllInOne.ipa
+          retention-days: 30

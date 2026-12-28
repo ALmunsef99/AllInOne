@@ -2,6 +2,12 @@
 name: Build unsigned IPA
 
 on:
+  # يبدأ تلقائياً عند رفع أي تعديل على الكود
+  push:
+    branches: [main]
+    paths-ignore:
+      - "README.md"
+  # أو يدوياً من تبويب Actions
   workflow_dispatch:
     inputs:
       runner:
@@ -19,7 +25,7 @@ permissions:
 jobs:
   build:
     name: Build iOS app
-    runs-on: ${{ inputs.runner || 'macos-15-intel' }}
+    runs-on: ${{ inputs.runner || 'macos-15' }}
     timeout-minutes: 45
 
     steps:

@@ -13,6 +13,9 @@ on:
           - macos-15
           - macos-latest
 
+permissions:
+  contents: write
+
 jobs:
   build:
     name: Build iOS app
@@ -75,3 +78,15 @@ jobs:
           name: AllInOne-ipa
           path: output/AllInOne.ipa
           retention-days: 30
+
+      - name: 9) Publish release - نشر الملف كإصدار عام للتحميل المباشر
+        # رابط ثابت للتحميل بدون تسجيل دخول:
+        # https://github.com/<user>/AllInOne/releases/download/latest/AllInOne.ipa
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete latest --yes --cleanup-tag || true
+          gh release create latest output/AllInOne.ipa \
+            --title "آخر نسخة (Build ${{ github.run_number }})" \
+            --notes "نسخة غير موقّعة من التطبيق. ثبّتها عبر Sideloadly أو SideStore." \
+            --target "${{ github.sha }}"

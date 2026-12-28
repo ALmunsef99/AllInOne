@@ -33,7 +33,13 @@ enum SharedStore {
         static let widgetTasks = "widget.todayTasks"
     }
 
+    /// تسجيل القيم الافتراضية مرة واحدة فقط.
+    /// (تسجيلها في كل قراءة كان يسبب حلقة إعادة رسم لا نهائية تجمّد الواجهة)
     static func registerDefaults() {
+        _ = registerOnce
+    }
+
+    private static let registerOnce: Void = {
         defaults.register(defaults: [
             Keys.latitude: 23.5880,
             Keys.longitude: 58.3829,
@@ -43,7 +49,7 @@ enum SharedStore {
             Keys.offsets: "0,0,0,0,0,0",
             Keys.prayerNotifications: true
         ])
-    }
+    }()
 }
 
 /// مهمة مختصرة تُعرض في الويدجت.

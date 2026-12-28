@@ -161,9 +161,6 @@ struct HomeView: View {
 
 /// بطاقة الصلاة القادمة مع عد تنازلي
 struct NextPrayerCard: View {
-    @AppStorage(SharedStore.Keys.latitude, store: SharedStore.defaults) private var lat: Double = 23.588
-    @AppStorage(SharedStore.Keys.method, store: SharedStore.defaults) private var method: String = ""
-
     var body: some View {
         TimelineView(.periodic(from: .now, by: 1)) { context in
             let calc = PrayerCalculator(config: PrayerConfig.load())

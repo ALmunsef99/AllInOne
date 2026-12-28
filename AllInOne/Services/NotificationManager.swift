@@ -73,9 +73,7 @@ final class NotificationManager: NSObject, UNUserNotificationCenterDelegate {
         await removePending(prefix: prefix)
         guard alarm.isEnabled else { return }
 
-        let sound: UNNotificationSound = alarm.soundName == AlarmSound.system.rawValue
-            ? .default
-            : UNNotificationSound(named: UNNotificationSoundName(alarm.soundName))
+        let sound = SoundLibrary.notificationSound(named: alarm.soundName)
         let title = "⏰ المنبه"
         let body = alarm.label.isEmpty ? String(format: "%02d:%02d", alarm.hour, alarm.minute) : alarm.label
         let info: [AnyHashable: Any] = ["alarmSound": alarm.soundName, "alarmBody": body]
@@ -121,7 +119,7 @@ final class NotificationManager: NSObject, UNUserNotificationCenterDelegate {
         guard enabled else { return }
         let calc = PrayerCalculator(config: config)
         let now = Date()
-        let sound = UNNotificationSound(named: UNNotificationSoundName("prayer.caf"))
+        let sound = SoundLibrary.notificationSound(named: SharedStore.defaults.string(forKey: SharedStore.Keys.prayerSound) ?? "prayer.caf")
         for offset in 0..<Self.prayerDaysToSchedule {
             guard let day = Calendar.current.date(byAdding: .day, value: offset, to: now) else { continue }
             for time in calc.times(for: day) where time.prayer.isPrayer && time.date > now {
@@ -182,10 +180,9 @@ final class NotificationManager: NSObject, UNUserNotificationCenterDelegate {
                                 withCompletionHandler completionHandler: @escaping () -> Void) {
         if response.actionIdentifier == Self.snoozeAction {
             let info = response.notification.request.content.userInfo
-            let soundName = info["alarmSound"] as? String ?? AlarmSound.classic.rawValue
+            let soundName = info["alarmSound"] as? String ?? "alarm_classic.caf"
             let body = info["alarmBody"] as? String ?? "غفوة"
-            let sound: UNNotificationSound = soundName == AlarmSound.system.rawValue
-                ? .default : UNNotificationSound(named: UNNotificationSoundName(soundName))
+            let sound = SoundLibrary.notificationSound(named: soundName)
             let trigger = UNTimeIntervalNotificationTrigger(timeInterval: 5 * 60, repeats: false)
             add(id: "snooze-\(UUID().uuidString)", title: "⏰ المنبه (غفوة)", body: body, sound: sound,
                 trigger: trigger, category: Self.alarmCategory, userInfo: info)

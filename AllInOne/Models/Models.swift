@@ -57,13 +57,13 @@ final class AlarmItem {
     var isEnabled: Bool = true
     /// أيام التكرار حسب Calendar (1 = الأحد ... 7 = السبت). فارغة = مرة واحدة
     var repeatDays: [Int] = []
-    var soundName: String = AlarmSound.classic.rawValue
+    var soundName: String = "alarm_classic.caf"
     /// عدد التنبيهات الإضافية بعد التنبيه الأول (كل دقيقة)
     var followUps: Int = 2
     /// موعد التنبيه القادم للمنبه غير المتكرر (يُستخدم لإطفائه تلقائياً بعد أن يرن)
     var scheduledFire: Date?
 
-    init(hour: Int, minute: Int, label: String = "", repeatDays: [Int] = [], soundName: String = AlarmSound.classic.rawValue, followUps: Int = 2) {
+    init(hour: Int, minute: Int, label: String = "", repeatDays: [Int] = [], soundName: String = "alarm_classic.caf", followUps: Int = 2) {
         self.uid = UUID()
         self.hour = hour
         self.minute = minute
@@ -71,21 +71,6 @@ final class AlarmItem {
         self.repeatDays = repeatDays
         self.soundName = soundName
         self.followUps = followUps
-    }
-}
-
-enum AlarmSound: String, CaseIterable, Identifiable {
-    case classic = "alarm_classic.caf"
-    case soft = "alarm_soft.caf"
-    case system = "default"
-
-    var id: String { rawValue }
-    var title: String {
-        switch self {
-        case .classic: return "كلاسيكي (رنين متقطع)"
-        case .soft: return "هادئ (نغمة متصاعدة)"
-        case .system: return "صوت النظام الافتراضي"
-        }
     }
 }
 

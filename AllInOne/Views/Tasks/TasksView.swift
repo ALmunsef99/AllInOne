@@ -79,7 +79,7 @@ struct TaskRow: View {
     var body: some View {
         HStack(spacing: 12) {
             Button {
-                withAnimation {
+                withAnimation(Theme.spring) {
                     task.isDone.toggle()
                     task.completedAt = task.isDone ? Date() : nil
                     NotificationManager.shared.scheduleTask(task)
@@ -88,8 +88,11 @@ struct TaskRow: View {
                 Image(systemName: task.isDone ? "checkmark.circle.fill" : "circle")
                     .font(.title2)
                     .foregroundStyle(task.isDone ? .green : .secondary)
+                    .contentTransition(.symbolEffect(.replace))
+                    .symbolEffect(.bounce, value: task.isDone)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(PressableStyle())
+            .sensoryFeedback(.success, trigger: task.isDone) { _, done in done }
 
             VStack(alignment: .leading, spacing: 3) {
                 Text(task.title)

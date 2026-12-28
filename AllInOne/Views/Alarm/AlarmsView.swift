@@ -84,9 +84,8 @@ struct AlarmEditorView: View {
     @State private var time = Calendar.current.date(bySettingHour: 6, minute: 0, second: 0, of: Date()) ?? Date()
     @State private var label = ""
     @State private var days: Set<Int> = []
-    @State private var sound: AlarmSound = .classic
+    @State private var sound: String = "alarm_classic.caf"
     @State private var followUps = 2
-    @StateObject private var preview = SoundPreview()
 
     /// ترتيب الأيام بدءاً من السبت
     static let orderedDays = [7, 1, 2, 3, 4, 5, 6]
@@ -127,16 +126,11 @@ struct AlarmEditorView: View {
                 }
 
                 Section {
-                    Picker("الصوت", selection: $sound) {
-                        ForEach(AlarmSound.allCases) { Text($0.title).tag($0) }
-                    }
-                    Button {
-                        preview.toggle(sound)
+                    NavigationLink {
+                        SoundPickerView(kind: .alarm, selection: $sound)
                     } label: {
-                        Label(preview.isPlaying ? "إيقاف التجربة" : "تجربة الصوت",
-                              systemImage: preview.isPlaying ? "stop.circle" : "play.circle")
+                        LabeledContent("النغمة", value: SoundLibrary.title(for: sound))
                     }
-                    .disabled(sound == .system)
                     Stepper("تنبيهات إضافية: \(Fmt.localDigits(followUps))", value: $followUps, in: 0...4)
                 } header: {
                     Text("الصوت")
@@ -161,7 +155,6 @@ struct AlarmEditorView: View {
                 ToolbarItem(placement: .confirmationAction) { Button("حفظ") { save() } }
             }
             .onAppear(perform: load)
-            .onDisappear { preview.stop() }
         }
     }
 
@@ -170,7 +163,7 @@ struct AlarmEditorView: View {
         time = Calendar.current.date(bySettingHour: alarm.hour, minute: alarm.minute, second: 0, of: Date()) ?? Date()
         label = alarm.label
         days = Set(alarm.repeatDays)
-        sound = AlarmSound(rawValue: alarm.soundName) ?? .classic
+        sound = alarm.soundName
         followUps = alarm.followUps
     }
 
@@ -181,7 +174,7 @@ struct AlarmEditorView: View {
         item.minute = c.minute ?? 0
         item.label = label
         item.repeatDays = Array(days).sorted()
-        item.soundName = sound.rawValue
+        item.soundName = sound
         item.followUps = followUps
         item.isEnabled = true
         item.scheduledFire = item.repeatDays.isEmpty ? item.nextOneShotDate() : nil
@@ -191,28 +184,5 @@ struct AlarmEditorView: View {
             await NotificationManager.shared.scheduleAlarm(item)
         }
         dismiss()
-    }
-}
-
-/// تشغيل تجريبي لصوت المنبه داخل التطبيق
-final class SoundPreview: ObservableObject {
-    @Published var isPlaying = false
-    private var player: AVAudioPlayer?
-
-    func toggle(_ sound: AlarmSound) {
-        if isPlaying { stop(); return }
-        let name = (sound.rawValue as NSString).deletingPathExtension
-        guard let url = Bundle.main.url(forResource: name, withExtension: "caf") else { return }
-        try? AVAudioSession.sharedInstance().setCategory(.playback)
-        player = try? AVAudioPlayer(contentsOf: url)
-        player?.play()
-        isPlaying = player != nil
-        DispatchQueue.main.asyncAfter(deadline: .now() + 6) { [weak self] in self?.stop() }
-    }
-
-    func stop() {
-        player?.stop()
-        player = nil
-        isPlaying = false
     }
 }

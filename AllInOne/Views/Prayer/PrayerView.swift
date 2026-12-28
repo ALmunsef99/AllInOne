@@ -117,6 +117,7 @@ struct PrayerSettingsView: View {
     @AppStorage(SharedStore.Keys.asrMethod, store: SharedStore.defaults) private var asrRaw: String = AsrMethod.standard.rawValue
     @AppStorage(SharedStore.Keys.offsets, store: SharedStore.defaults) private var offsetsText: String = "0,0,0,0,0,0"
     @AppStorage(SharedStore.Keys.prayerNotifications, store: SharedStore.defaults) private var notificationsOn: Bool = true
+    @AppStorage(SharedStore.Keys.prayerSound, store: SharedStore.defaults) private var prayerSound: String = "prayer.caf"
 
     @State private var latText = ""
     @State private var lngText = ""
@@ -187,6 +188,12 @@ struct PrayerSettingsView: View {
 
             Section {
                 Toggle("إشعار الأذان", isOn: $notificationsOn)
+                NavigationLink {
+                    SoundPickerView(kind: .prayer, selection: $prayerSound)
+                } label: {
+                    LabeledContent("صوت الأذان", value: SoundLibrary.title(for: prayerSound))
+                }
+                .disabled(!notificationsOn)
             } footer: {
                 Text("تُجدول إشعارات الأذان لـ \(Fmt.localDigits(NotificationManager.prayerDaysToSchedule)) أيام قادمة، وتتجدد تلقائياً كلما فتحت التطبيق.")
             }

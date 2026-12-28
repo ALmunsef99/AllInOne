@@ -31,6 +31,7 @@ enum SharedStore {
         static let offsets = "prayer.offsets"          // نص مثل "0,0,0,0,0,0"
         static let prayerNotifications = "prayer.notificationsEnabled"
         static let widgetTasks = "widget.todayTasks"
+        static let prayerSound = "prayer.sound"
     }
 
     /// تسجيل القيم الافتراضية مرة واحدة فقط.
@@ -47,7 +48,8 @@ enum SharedStore {
             Keys.method: PrayerMethod.ummAlQura.rawValue,
             Keys.asrMethod: AsrMethod.standard.rawValue,
             Keys.offsets: "0,0,0,0,0,0",
-            Keys.prayerNotifications: true
+            Keys.prayerNotifications: true,
+            Keys.prayerSound: "prayer.caf"
         ])
     }()
 }

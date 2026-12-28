@@ -51,7 +51,7 @@ struct SettingsView: View {
                     let content = UNMutableNotificationContent()
                     content.title = "إشعار تجريبي"
                     content.body = "الإشعارات تعمل بشكل صحيح ✅"
-                    content.sound = UNNotificationSound(named: UNNotificationSoundName("prayer.caf"))
+                    content.sound = SoundLibrary.notificationSound(named: SharedStore.defaults.string(forKey: SharedStore.Keys.prayerSound) ?? "prayer.caf")
                     let trigger = UNTimeIntervalNotificationTrigger(timeInterval: 5, repeats: false)
                     UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "test", content: content, trigger: trigger))
                 }

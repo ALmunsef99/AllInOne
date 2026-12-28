@@ -8,6 +8,7 @@ struct HomeView: View {
     @Query private var subscriptions: [SubscriptionItem]
     @Query private var goals: [GoalItem]
     @AppStorage(AppKeys.monthlyBudget) private var budget: Double = 0
+    @State private var completedCount = 0
 
     private var todayTasks: [TaskItem] {
         tasks.filter { t in
@@ -39,18 +40,30 @@ struct HomeView: View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 16) {
-                    header
-                    NextPrayerCard()
-                        .onTapGesture { selectedTab = 2 }
-                    tasksCard
-                    moneyCard
-                    if !upcomingSubs.isEmpty { subsCard }
-                    if !yearGoals.isEmpty { goalsCard }
+                    header.appearAnimation(index: 0)
+                    Button { selectedTab = 2 } label: { NextPrayerCard() }
+                        .buttonStyle(PressableStyle())
+                        .appearAnimation(index: 1)
+                    tasksCard.appearAnimation(index: 2)
+                    moneyCard.appearAnimation(index: 3)
+                    if !upcomingSubs.isEmpty { subsCard.appearAnimation(index: 4) }
+                    if !yearGoals.isEmpty { goalsCard.appearAnimation(index: 5) }
                 }
                 .padding()
+                .animation(Theme.spring, value: todayTasks.map(\.uid))
             }
-            .background(Theme.background)
+            .background(alignment: .top) {
+                ZStack(alignment: .top) {
+                    Theme.background
+                    // توهج خفيف بلون وقت اليوم أعلى الشاشة
+                    LinearGradient(colors: Theme.skyColors().map { $0.opacity(0.28) } + [.clear],
+                                   startPoint: .top, endPoint: .bottom)
+                        .frame(height: 420)
+                }
+                .ignoresSafeArea()
+            }
             .navigationTitle("كل شي")
+            .sensoryFeedback(.success, trigger: completedCount)
         }
     }
 
@@ -75,18 +88,29 @@ struct HomeView: View {
     private var tasksCard: some View {
         Card(title: "مهام اليوم", icon: "checklist") {
             if todayTasks.isEmpty {
-                Text("لا توجد مهام لليوم 🎉").foregroundStyle(.secondary)
+                HStack(spacing: 10) {
+                    Image(systemName: "checkmark.seal.fill")
+                        .font(.title2)
+                        .foregroundStyle(.green)
+                        .symbolEffect(.bounce, value: completedCount)
+                    Text("لا توجد مهام لليوم 🎉").foregroundStyle(.secondary)
+                }
+                .transition(.scale.combined(with: .opacity))
             } else {
                 ForEach(todayTasks.prefix(5)) { task in
                     HStack {
                         Button {
-                            task.isDone = true
-                            task.completedAt = Date()
+                            withAnimation(Theme.spring) {
+                                task.isDone = true
+                                task.completedAt = Date()
+                            }
+                            completedCount += 1
                             NotificationManager.shared.cancelTask(task)
                         } label: {
                             Image(systemName: "circle").font(.title3)
+                                .foregroundStyle(Theme.accent)
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(PressableStyle())
                         Text(task.title)
                         Spacer()
                         if let due = task.dueDate {
@@ -95,6 +119,8 @@ struct HomeView: View {
                                 .foregroundStyle(due < Date() ? .red : .secondary)
                         }
                     }
+                    .transition(.asymmetric(insertion: .opacity.combined(with: .move(edge: .top)),
+                                            removal: .opacity.combined(with: .scale(scale: 0.8))))
                 }
                 if todayTasks.count > 5 {
                     Button("عرض الكل (\(Fmt.localDigits(todayTasks.count)))") { selectedTab = 1 }
@@ -110,11 +136,13 @@ struct HomeView: View {
                 VStack(alignment: .leading) {
                     Text("اليوم").font(.caption).foregroundStyle(.secondary)
                     Text(Fmt.money(todayTotal)).font(.headline)
+                        .contentTransition(.numericText(value: todayTotal))
                 }
                 Spacer()
                 VStack(alignment: .leading) {
                     Text("هذا الشهر").font(.caption).foregroundStyle(.secondary)
                     Text(Fmt.money(monthTotal)).font(.headline)
+                        .contentTransition(.numericText(value: monthTotal))
                 }
             }
             if budget > 0 {
@@ -159,17 +187,32 @@ struct HomeView: View {
     }
 }
 
-/// بطاقة الصلاة القادمة مع عد تنازلي
+/// بطاقة الصلاة القادمة مع عد تنازلي، لونها يتغير حسب وقت اليوم
 struct NextPrayerCard: View {
+    @State private var times: [PrayerTime] = []
+    @State private var tomorrow: [PrayerTime] = []
+    @State private var computedDay: Date?
+    @State private var pulse = false
+
     var body: some View {
         TimelineView(.periodic(from: .now, by: 1)) { context in
-            let calc = PrayerCalculator(config: PrayerConfig.load())
-            let next = calc.nextPrayer(after: context.date)
-            let current = calc.currentPrayer(at: context.date)
-            HStack {
+            let now = context.date
+            let all = times + tomorrow
+            let next = all.first { $0.prayer.isPrayer && $0.date > now }
+            let current = all.last { $0.prayer.isPrayer && $0.date <= now }
+            let previous = all.last { $0.date <= now }?.date ?? now.startOfDay
+            HStack(alignment: .center) {
                 VStack(alignment: .leading, spacing: 6) {
                     Text("الصلاة القادمة").font(.caption).foregroundStyle(.white.opacity(0.8))
-                    Text(next?.prayer.name ?? "-").font(.title.bold())
+                    HStack(spacing: 8) {
+                        if let next {
+                            Image(systemName: next.prayer.symbol)
+                                .symbolEffect(.pulse, options: .repeating, isActive: pulse)
+                        }
+                        Text(next?.prayer.name ?? "-")
+                            .contentTransition(.interpolate)
+                    }
+                    .font(.title.bold())
                     if let next {
                         Text(Fmt.time(next.date)).font(.subheadline)
                     }
@@ -179,26 +222,68 @@ struct NextPrayerCard: View {
                 }
                 Spacer()
                 if let next {
-                    VStack(alignment: .trailing, spacing: 4) {
-                        Text("متبقي").font(.caption).foregroundStyle(.white.opacity(0.8))
-                        Text(countdown(to: next.date, from: context.date))
-                            .font(.title2.monospacedDigit().bold())
-                            .environment(\.layoutDirection, .leftToRight)
+                    let total = max(1, next.date.timeIntervalSince(previous))
+                    let left = max(0, next.date.timeIntervalSince(now))
+                    ZStack {
+                        Circle().stroke(.white.opacity(0.2), lineWidth: 5)
+                        Circle()
+                            .trim(from: 0, to: 1 - left / total)
+                            .stroke(.white, style: StrokeStyle(lineWidth: 5, lineCap: .round))
+                            .rotationEffect(.degrees(-90))
+                            .animation(.linear(duration: 1), value: left)
+                        VStack(spacing: 0) {
+                            Text("متبقي").font(.caption2).foregroundStyle(.white.opacity(0.8))
+                            Text(countdown(left))
+                                .font(.headline.monospacedDigit().bold())
+                                .contentTransition(.numericText(countsDown: true))
+                                .animation(.snappy, value: Int(left))
+                                .environment(\.layoutDirection, .leftToRight)
+                        }
                     }
+                    .frame(width: 104, height: 104)
                 }
             }
             .foregroundStyle(.white)
             .padding()
-            .background(
-                LinearGradient(colors: [Color(red: 0.18, green: 0.44, blue: 0.41), Color(red: 0.27, green: 0.55, blue: 0.5)],
-                               startPoint: .topLeading, endPoint: .bottomTrailing),
-                in: RoundedRectangle(cornerRadius: 20)
-            )
+            .background {
+                ZStack {
+                    LinearGradient(colors: Theme.skyColors(for: now), startPoint: .topLeading, endPoint: .bottomTrailing)
+                    StarPattern(opacity: 0.09)
+                    // لمعة زجاجية خفيفة
+                    LinearGradient(colors: [.white.opacity(0.18), .clear], startPoint: .top, endPoint: .center)
+                }
+                .animation(.easeInOut(duration: 1.2), value: Calendar.current.component(.hour, from: now))
+            }
+            .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+            .shadow(color: Theme.skyColors(for: now)[0].opacity(0.35), radius: 14, x: 0, y: 8)
+            .onChange(of: now.startOfDay) { _, _ in recompute(now) }
+            .onChange(of: next?.date) { _, _ in
+                // لحظة دخول وقت الصلاة: نبضة قصيرة
+                pulse = true
+                DispatchQueue.main.asyncAfter(deadline: .now() + 3) { pulse = false }
+            }
+        }
+        .onAppear { recompute(Date()) }
+        .onReceive(NotificationCenter.default.publisher(for: UserDefaults.didChangeNotification)) { _ in
+            recompute(Date(), force: true)
         }
     }
 
-    private func countdown(to date: Date, from now: Date) -> String {
-        let s = max(0, Int(date.timeIntervalSince(now)))
+    /// حساب المواقيت مرة واحدة لليوم (وليس كل ثانية)
+    private func recompute(_ now: Date, force: Bool = false) {
+        let day = now.startOfDay
+        guard force || computedDay != day else { return }
+        let calc = PrayerCalculator(config: PrayerConfig.load())
+        let newTimes = calc.times(for: day)
+        let newTomorrow = calc.times(for: Calendar.current.date(byAdding: .day, value: 1, to: day) ?? day)
+        // تجنب التحديث إذا ما تغير شي (منعاً لإعادة الرسم بدون داعي)
+        if newTimes.map(\.date) != times.map(\.date) { times = newTimes }
+        if newTomorrow.map(\.date) != tomorrow.map(\.date) { tomorrow = newTomorrow }
+        computedDay = day
+    }
+
+    private func countdown(_ seconds: TimeInterval) -> String {
+        let s = Int(seconds)
         return String(format: "%02d:%02d:%02d", s / 3600, (s % 3600) / 60, s % 60)
     }
 }

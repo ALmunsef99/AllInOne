@@ -31,6 +31,7 @@ struct QiblaView: View {
                 .font(.headline)
                 .foregroundStyle(aligned ? .green : .primary)
                 .animation(.easeInOut, value: aligned)
+                .sensoryFeedback(.success, trigger: aligned) { _, isAligned in isAligned }
 
             ZStack {
                 // قرص البوصلة يدور عكس اتجاه الجهاز

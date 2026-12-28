@@ -39,6 +39,7 @@ struct RootView: View {
                 Task { await AppSync.refreshAll(context: context) }
             }
         }
+        .sensoryFeedback(.selection, trigger: selection)
         .onChange(of: tasksSignature) { _, _ in
             AppSync.updateWidget(tasks: tasks)
         }
@@ -47,20 +48,21 @@ struct RootView: View {
 
 /// شاشة "المزيد": بقية الأقسام
 struct MoreView: View {
+    @Namespace private var zoom
     private let columns = [GridItem(.flexible(), spacing: 14), GridItem(.flexible(), spacing: 14)]
 
     var body: some View {
         NavigationStack {
             ScrollView {
                 LazyVGrid(columns: columns, spacing: 14) {
-                    tile("الملاحظات", "note.text", .orange) { NotesView() }
-                    tile("المصاريف", "creditcard", .green) { ExpensesView() }
-                    tile("الأهداف السنوية", "target", .purple) { GoalsView() }
-                    tile("الاشتراكات", "repeat.circle", .blue) { SubscriptionsView() }
-                    tile("المنبه", "alarm", .red) { AlarmsView() }
-                    tile("الحاسبة", "plus.forwardslash.minus", .gray) { CalculatorView() }
-                    tile("القبلة", "location.north.line", .teal) { QiblaView() }
-                    tile("المساعد الذكي", "sparkles", .indigo) { AssistantView() }
+                    tile("الملاحظات", "note.text", .orange) { NotesView() }.appearAnimation(index: 0)
+                    tile("المصاريف", "creditcard", .green) { ExpensesView() }.appearAnimation(index: 1)
+                    tile("الأهداف السنوية", "target", .purple) { GoalsView() }.appearAnimation(index: 2)
+                    tile("الاشتراكات", "repeat.circle", .blue) { SubscriptionsView() }.appearAnimation(index: 3)
+                    tile("المنبه", "alarm", .red) { AlarmsView() }.appearAnimation(index: 4)
+                    tile("الحاسبة", "plus.forwardslash.minus", .gray) { CalculatorView() }.appearAnimation(index: 5)
+                    tile("القبلة", "location.north.line", .teal) { QiblaView() }.appearAnimation(index: 6)
+                    tile("المساعد الذكي", "sparkles", .indigo) { AssistantView() }.appearAnimation(index: 7)
                 }
                 .padding()
 
@@ -74,9 +76,9 @@ struct MoreView: View {
                         Image(systemName: "chevron.left").font(.footnote).foregroundStyle(.tertiary)
                     }
                     .padding()
-                    .background(Theme.card, in: RoundedRectangle(cornerRadius: 16))
+                    .cardSurface(cornerRadius: 16)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(PressableStyle())
                 .padding(.horizontal)
             }
             .background(Theme.background)
@@ -87,22 +89,27 @@ struct MoreView: View {
     private func tile<Destination: View>(_ title: String, _ icon: String, _ color: Color,
                                          @ViewBuilder destination: @escaping () -> Destination) -> some View {
         NavigationLink {
-            destination()
+            destination().zoomDestination(id: title, in: zoom)
         } label: {
             VStack(alignment: .leading, spacing: 12) {
                 Image(systemName: icon)
                     .font(.title2)
-                    .foregroundStyle(color)
-                    .frame(width: 44, height: 44)
-                    .background(color.opacity(0.12), in: RoundedRectangle(cornerRadius: 12))
+                    .foregroundStyle(.white)
+                    .frame(width: 46, height: 46)
+                    .background(
+                        LinearGradient(colors: [color.opacity(0.75), color], startPoint: .topLeading, endPoint: .bottomTrailing),
+                        in: RoundedRectangle(cornerRadius: 13, style: .continuous)
+                    )
+                    .shadow(color: color.opacity(0.35), radius: 6, x: 0, y: 3)
                 Text(title)
                     .font(.headline)
                     .foregroundStyle(.primary)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding()
-            .background(Theme.card, in: RoundedRectangle(cornerRadius: 18))
+            .cardSurface()
+            .zoomSource(id: title, in: zoom)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressableStyle())
     }
 }

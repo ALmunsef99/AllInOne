@@ -35,6 +35,7 @@ enum SharedStore {
         static let mosqueName = "prayer.mosqueName"
         static let iqamaMinutes = "prayer.iqamaMinutes"   // "20,0,20,30,10,20"
         static let iqamaFixed = "prayer.iqamaFixed"       // ",,13:15,,,"
+        static let rayyanMigrated = "prayer.rayyanTimetableMigrated"
         static let widgetExpenses = "widget.expenses"
         static let widgetMonthTasks = "widget.monthTasks"
     }
@@ -53,7 +54,7 @@ enum SharedStore {
             Keys.latitude: 23.5880,
             Keys.longitude: 58.3829,
             Keys.cityName: "مسقط",
-            Keys.method: PrayerMethod.oman.rawValue,
+            Keys.method: PrayerMethod.rayyan.rawValue,
             Keys.asrMethod: AsrMethod.standard.rawValue,
             Keys.offsets: "0,0,0,0,0,0",
             Keys.prayerNotifications: true,
@@ -62,6 +63,13 @@ enum SharedStore {
             Keys.iqamaMinutes: defaultIqamaMinutes.map(String.init).joined(separator: ","),
             Keys.iqamaFixed: ",,,,,"
         ])
+        // مرة واحدة: حذف إعدادات الحساب القديمة المحفوظة حتى تُعتمد مواقيت جامع الريان
+        if !defaults.bool(forKey: Keys.rayyanMigrated) {
+            for key in [Keys.method, Keys.offsets, Keys.mosqueName, Keys.iqamaMinutes, Keys.iqamaFixed] {
+                defaults.removeObject(forKey: key)
+            }
+            defaults.set(true, forKey: Keys.rayyanMigrated)
+        }
     }()
 }
 

@@ -5,7 +5,7 @@ struct PrayerView: View {
     @AppStorage(SharedStore.Keys.cityName, store: SharedStore.defaults) private var cityName: String = "مسقط"
     @AppStorage(SharedStore.Keys.latitude, store: SharedStore.defaults) private var lat: Double = 23.588
     @AppStorage(SharedStore.Keys.longitude, store: SharedStore.defaults) private var lng: Double = 58.3829
-    @AppStorage(SharedStore.Keys.method, store: SharedStore.defaults) private var methodRaw: String = PrayerMethod.oman.rawValue
+    @AppStorage(SharedStore.Keys.method, store: SharedStore.defaults) private var methodRaw: String = PrayerMethod.rayyan.rawValue
     @AppStorage(SharedStore.Keys.asrMethod, store: SharedStore.defaults) private var asrRaw: String = AsrMethod.standard.rawValue
     @AppStorage(SharedStore.Keys.offsets, store: SharedStore.defaults) private var offsets: String = "0,0,0,0,0,0"
     @AppStorage(SharedStore.Keys.prayerNotifications, store: SharedStore.defaults) private var notificationsOn: Bool = true
@@ -149,7 +149,7 @@ struct PrayerSettingsView: View {
     @AppStorage(SharedStore.Keys.cityName, store: SharedStore.defaults) private var cityName: String = "مسقط"
     @AppStorage(SharedStore.Keys.latitude, store: SharedStore.defaults) private var lat: Double = 23.588
     @AppStorage(SharedStore.Keys.longitude, store: SharedStore.defaults) private var lng: Double = 58.3829
-    @AppStorage(SharedStore.Keys.method, store: SharedStore.defaults) private var methodRaw: String = PrayerMethod.oman.rawValue
+    @AppStorage(SharedStore.Keys.method, store: SharedStore.defaults) private var methodRaw: String = PrayerMethod.rayyan.rawValue
     @AppStorage(SharedStore.Keys.asrMethod, store: SharedStore.defaults) private var asrRaw: String = AsrMethod.standard.rawValue
     @AppStorage(SharedStore.Keys.offsets, store: SharedStore.defaults) private var offsetsText: String = "0,0,0,0,0,0"
     @AppStorage(SharedStore.Keys.prayerNotifications, store: SharedStore.defaults) private var notificationsOn: Bool = true
@@ -200,13 +200,18 @@ struct PrayerSettingsView: View {
                 }
             }
 
-            Section("طريقة الحساب") {
+            Section {
                 Picker("الطريقة", selection: $methodRaw) {
                     ForEach(PrayerMethod.allCases) { Text($0.title).tag($0.rawValue) }
                 }
                 Picker("العصر", selection: $asrRaw) {
                     ForEach(AsrMethod.allCases) { Text($0.title).tag($0.rawValue) }
                 }
+                .disabled(methodRaw == PrayerMethod.rayyan.rawValue)
+            } header: {
+                Text("طريقة الحساب")
+            } footer: {
+                Text("«جدول جامع الريان» يعرض أوقات مسقط المنشورة لكل يوم، ولا يتأثر بالموقع. إذا سافرت اختر طريقة ثانية.")
             }
 
             Section {

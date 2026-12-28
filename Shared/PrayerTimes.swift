@@ -3,13 +3,14 @@ import Foundation
 // MARK: - طرق الحساب
 
 enum PrayerMethod: String, CaseIterable, Identifiable {
-    case oman, ummAlQura, mwl, egyptian, karachi, isna, gulf
+    case rayyan, oman, ummAlQura, mwl, egyptian, karachi, isna, gulf
 
     var id: String { rawValue }
 
     var title: String {
         switch self {
-        case .oman: return "وزارة الأوقاف - سلطنة عُمان"
+        case .rayyan: return "جدول جامع الريان (مسقط)"
+        case .oman: return "سلطنة عُمان (حساب تقريبي)"
         case .ummAlQura: return "أم القرى (مكة)"
         case .mwl: return "رابطة العالم الإسلامي"
         case .egyptian: return "الهيئة المصرية العامة للمساحة"
@@ -22,7 +23,7 @@ enum PrayerMethod: String, CaseIterable, Identifiable {
     /// زاوية الفجر بالدرجات
     var fajrAngle: Double {
         switch self {
-        case .oman: return 18
+        case .rayyan, .oman: return 18
         case .ummAlQura: return 18.5
         case .mwl: return 18
         case .egyptian: return 19.5
@@ -35,7 +36,7 @@ enum PrayerMethod: String, CaseIterable, Identifiable {
     /// العشاء: إما زاوية أو عدد دقائق بعد المغرب
     var isha: IshaRule {
         switch self {
-        case .oman: return .angle(18)
+        case .rayyan, .oman: return .angle(18)
         case .ummAlQura: return .minutes(90)
         case .mwl: return .angle(17)
         case .egyptian: return .angle(17.5)
@@ -49,7 +50,7 @@ enum PrayerMethod: String, CaseIterable, Identifiable {
     /// تقويم وزارة الأوقاف العمانية يضيف احتياطاً للفجر والظهر والعصر والمغرب
     var builtInOffsets: [Int] {
         switch self {
-        case .oman: return [1, 0, 4, 5, 5, 0]
+        case .rayyan, .oman: return [1, 0, 4, 5, 5, 0]
         default: return [0, 0, 0, 0, 0, 0]
         }
     }
@@ -145,7 +146,7 @@ struct PrayerConfig: Equatable {
             latitude: lat,
             longitude: lng,
             cityName: defaults.string(forKey: SharedStore.Keys.cityName) ?? "مسقط",
-            method: PrayerMethod(rawValue: defaults.string(forKey: SharedStore.Keys.method) ?? "") ?? .oman,
+            method: PrayerMethod(rawValue: defaults.string(forKey: SharedStore.Keys.method) ?? "") ?? .rayyan,
             asr: AsrMethod(rawValue: defaults.string(forKey: SharedStore.Keys.asrMethod) ?? "") ?? .standard,
             offsets: offsets,
             mosqueName: defaults.string(forKey: SharedStore.Keys.mosqueName) ?? "",
@@ -168,6 +169,19 @@ struct PrayerCalculator {
         let comps = cal.dateComponents([.year, .month, .day], from: date)
         guard let y = comps.year, let m = comps.month, let d = comps.day,
               let startOfDay = cal.date(from: DateComponents(year: y, month: m, day: d)) else { return [] }
+
+        // جدول الجامع: الأوقات المنشورة كما هي، بدون حساب
+        if config.method == .rayyan, let table = RayyanTimetable.minutes(year: y, month: m, day: d) {
+            cal.timeZone = RayyanTimetable.timeZone
+            if let muscatDay = cal.date(from: DateComponents(year: y, month: m, day: d)) {
+                return Prayer.allCases.map { prayer in
+                    let total = table[prayer.rawValue] + config.offsets[prayer.rawValue]
+                    let adhan = muscatDay.addingTimeInterval(Double(total * 60))
+                    return PrayerTime(prayer: prayer, date: adhan,
+                                      iqama: iqamaTime(for: prayer, adhan: adhan, day: muscatDay, calendar: cal))
+                }
+            }
+        }
 
         let tzHours = Double(timeZone.secondsFromGMT(for: startOfDay.addingTimeInterval(12 * 3600))) / 3600.0
         let hours = computeHours(year: y, month: m, day: d, tz: tzHours)

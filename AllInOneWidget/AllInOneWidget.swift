@@ -707,7 +707,8 @@ struct TodayWidgetView: View {
         .foregroundStyle(.white)
         .padding(10)
         .frame(maxHeight: .infinity, alignment: .top)
-        .background(SkyBackground(date: entry.date), in: RoundedRectangle(cornerRadius: 14))
+        .background { SkyBackground(date: entry.date) }
+        .clipShape(RoundedRectangle(cornerRadius: 14))
     }
 
     var body: some View {

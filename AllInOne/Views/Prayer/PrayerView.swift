@@ -5,11 +5,11 @@ struct PrayerView: View {
     @AppStorage(SharedStore.Keys.cityName, store: SharedStore.defaults) private var cityName: String = "مسقط"
     @AppStorage(SharedStore.Keys.latitude, store: SharedStore.defaults) private var lat: Double = 23.588
     @AppStorage(SharedStore.Keys.longitude, store: SharedStore.defaults) private var lng: Double = 58.3829
-    @AppStorage(SharedStore.Keys.method, store: SharedStore.defaults) private var methodRaw: String = PrayerMethod.ummAlQura.rawValue
+    @AppStorage(SharedStore.Keys.method, store: SharedStore.defaults) private var methodRaw: String = PrayerMethod.oman.rawValue
     @AppStorage(SharedStore.Keys.asrMethod, store: SharedStore.defaults) private var asrRaw: String = AsrMethod.standard.rawValue
     @AppStorage(SharedStore.Keys.offsets, store: SharedStore.defaults) private var offsets: String = "0,0,0,0,0,0"
     @AppStorage(SharedStore.Keys.prayerNotifications, store: SharedStore.defaults) private var notificationsOn: Bool = true
-    @AppStorage(SharedStore.Keys.iqamaMinutes, store: SharedStore.defaults) private var iqamaMinutes: String = "25,0,20,20,10,20"
+    @AppStorage(SharedStore.Keys.iqamaMinutes, store: SharedStore.defaults) private var iqamaMinutes: String = "20,0,20,30,10,20"
     @AppStorage(SharedStore.Keys.iqamaFixed, store: SharedStore.defaults) private var iqamaFixed: String = ",,,,,"
     @AppStorage(SharedStore.Keys.mosqueName, store: SharedStore.defaults) private var mosqueName: String = "جامع الريان"
     @State private var dayOffset = 0
@@ -149,13 +149,13 @@ struct PrayerSettingsView: View {
     @AppStorage(SharedStore.Keys.cityName, store: SharedStore.defaults) private var cityName: String = "مسقط"
     @AppStorage(SharedStore.Keys.latitude, store: SharedStore.defaults) private var lat: Double = 23.588
     @AppStorage(SharedStore.Keys.longitude, store: SharedStore.defaults) private var lng: Double = 58.3829
-    @AppStorage(SharedStore.Keys.method, store: SharedStore.defaults) private var methodRaw: String = PrayerMethod.ummAlQura.rawValue
+    @AppStorage(SharedStore.Keys.method, store: SharedStore.defaults) private var methodRaw: String = PrayerMethod.oman.rawValue
     @AppStorage(SharedStore.Keys.asrMethod, store: SharedStore.defaults) private var asrRaw: String = AsrMethod.standard.rawValue
     @AppStorage(SharedStore.Keys.offsets, store: SharedStore.defaults) private var offsetsText: String = "0,0,0,0,0,0"
     @AppStorage(SharedStore.Keys.prayerNotifications, store: SharedStore.defaults) private var notificationsOn: Bool = true
     @AppStorage(SharedStore.Keys.prayerSound, store: SharedStore.defaults) private var prayerSound: String = "prayer.caf"
     @AppStorage(SharedStore.Keys.mosqueName, store: SharedStore.defaults) private var mosqueName: String = "جامع الريان"
-    @AppStorage(SharedStore.Keys.iqamaMinutes, store: SharedStore.defaults) private var iqamaMinutesText: String = "25,0,20,20,10,20"
+    @AppStorage(SharedStore.Keys.iqamaMinutes, store: SharedStore.defaults) private var iqamaMinutesText: String = "20,0,20,30,10,20"
     @AppStorage(SharedStore.Keys.iqamaFixed, store: SharedStore.defaults) private var iqamaFixedText: String = ",,,,,"
 
     @State private var latText = ""

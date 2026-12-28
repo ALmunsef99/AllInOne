@@ -33,14 +33,14 @@ enum SharedStore {
         static let widgetTasks = "widget.todayTasks"
         static let prayerSound = "prayer.sound"
         static let mosqueName = "prayer.mosqueName"
-        static let iqamaMinutes = "prayer.iqamaMinutes"   // "25,0,20,20,10,20"
+        static let iqamaMinutes = "prayer.iqamaMinutes"   // "20,0,20,30,10,20"
         static let iqamaFixed = "prayer.iqamaFixed"       // ",,13:15,,,"
         static let widgetExpenses = "widget.expenses"
         static let widgetMonthTasks = "widget.monthTasks"
     }
 
     /// الإقامة الافتراضية بعد الأذان: فجر، (شروق)، ظهر، عصر، مغرب، عشاء
-    static let defaultIqamaMinutes = [25, 0, 20, 20, 10, 20]
+    static let defaultIqamaMinutes = [20, 0, 20, 30, 10, 20]
 
     /// تسجيل القيم الافتراضية مرة واحدة فقط.
     /// (تسجيلها في كل قراءة كان يسبب حلقة إعادة رسم لا نهائية تجمّد الواجهة)
@@ -53,7 +53,7 @@ enum SharedStore {
             Keys.latitude: 23.5880,
             Keys.longitude: 58.3829,
             Keys.cityName: "مسقط",
-            Keys.method: PrayerMethod.ummAlQura.rawValue,
+            Keys.method: PrayerMethod.oman.rawValue,
             Keys.asrMethod: AsrMethod.standard.rawValue,
             Keys.offsets: "0,0,0,0,0,0",
             Keys.prayerNotifications: true,

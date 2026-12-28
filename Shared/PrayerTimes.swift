@@ -3,12 +3,13 @@ import Foundation
 // MARK: - طرق الحساب
 
 enum PrayerMethod: String, CaseIterable, Identifiable {
-    case ummAlQura, mwl, egyptian, karachi, isna, gulf
+    case oman, ummAlQura, mwl, egyptian, karachi, isna, gulf
 
     var id: String { rawValue }
 
     var title: String {
         switch self {
+        case .oman: return "وزارة الأوقاف - سلطنة عُمان"
         case .ummAlQura: return "أم القرى (مكة)"
         case .mwl: return "رابطة العالم الإسلامي"
         case .egyptian: return "الهيئة المصرية العامة للمساحة"
@@ -21,6 +22,7 @@ enum PrayerMethod: String, CaseIterable, Identifiable {
     /// زاوية الفجر بالدرجات
     var fajrAngle: Double {
         switch self {
+        case .oman: return 18
         case .ummAlQura: return 18.5
         case .mwl: return 18
         case .egyptian: return 19.5
@@ -33,12 +35,22 @@ enum PrayerMethod: String, CaseIterable, Identifiable {
     /// العشاء: إما زاوية أو عدد دقائق بعد المغرب
     var isha: IshaRule {
         switch self {
+        case .oman: return .angle(18)
         case .ummAlQura: return .minutes(90)
         case .mwl: return .angle(17)
         case .egyptian: return .angle(17.5)
         case .karachi: return .angle(18)
         case .isna: return .angle(15)
         case .gulf: return .minutes(90)
+        }
+    }
+
+    /// دقائق احتياط مدمجة في الطريقة (فجر، شروق، ظهر، عصر، مغرب، عشاء)
+    /// تقويم وزارة الأوقاف العمانية يضيف احتياطاً للفجر والظهر والعصر والمغرب
+    var builtInOffsets: [Int] {
+        switch self {
+        case .oman: return [1, 0, 4, 5, 5, 0]
+        default: return [0, 0, 0, 0, 0, 0]
         }
     }
 
@@ -133,7 +145,7 @@ struct PrayerConfig: Equatable {
             latitude: lat,
             longitude: lng,
             cityName: defaults.string(forKey: SharedStore.Keys.cityName) ?? "مسقط",
-            method: PrayerMethod(rawValue: defaults.string(forKey: SharedStore.Keys.method) ?? "") ?? .ummAlQura,
+            method: PrayerMethod(rawValue: defaults.string(forKey: SharedStore.Keys.method) ?? "") ?? .oman,
             asr: AsrMethod(rawValue: defaults.string(forKey: SharedStore.Keys.asrMethod) ?? "") ?? .standard,
             offsets: offsets,
             mosqueName: defaults.string(forKey: SharedStore.Keys.mosqueName) ?? "",
@@ -163,7 +175,8 @@ struct PrayerCalculator {
         return Prayer.allCases.compactMap { prayer in
             let h = hours[prayer.rawValue]
             guard h.isFinite else { return nil }
-            let seconds = (h * 3600.0).rounded() + Double(config.offsets[prayer.rawValue] * 60)
+            let minutes = config.offsets[prayer.rawValue] + config.method.builtInOffsets[prayer.rawValue]
+            let seconds = (h * 3600.0).rounded() + Double(minutes * 60)
             // تقريب للدقيقة
             let rounded = (seconds / 60).rounded() * 60
             let adhan = startOfDay.addingTimeInterval(rounded)

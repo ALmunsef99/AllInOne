@@ -200,30 +200,45 @@ struct NextPrayerCard: View {
             let all = times + tomorrow
             let next = all.first { $0.prayer.isPrayer && $0.date > now }
             let current = all.last { $0.prayer.isPrayer && $0.date <= now }
-            let previous = all.last { $0.date <= now }?.date ?? now.startOfDay
+            // إذا دخل وقت الصلاة ولم تُقم بعد: العد التنازلي للإقامة
+            let iqamaPending: PrayerTime? = {
+                if let current, let iq = current.iqama, iq > now { return current }
+                return nil
+            }()
+            let shown = iqamaPending ?? next
+            let target = iqamaPending?.iqama ?? next?.date
+            let previous: Date = iqamaPending?.date ?? (all.last { $0.date <= now }?.date ?? now.startOfDay)
             HStack(alignment: .center) {
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("الصلاة القادمة").font(.caption).foregroundStyle(.white.opacity(0.8))
+                    Text(iqamaPending != nil ? "إقامة صلاة" : "الصلاة القادمة")
+                        .font(.caption).foregroundStyle(.white.opacity(0.8))
                     HStack(spacing: 8) {
-                        if let next {
-                            Image(systemName: next.prayer.symbol)
-                                .symbolEffect(.pulse, options: .repeating, isActive: pulse)
+                        if let shown {
+                            Image(systemName: shown.prayer.symbol)
+                                .symbolEffect(.pulse, options: .repeating, isActive: pulse || iqamaPending != nil)
                         }
-                        Text(next?.prayer.name ?? "-")
+                        Text(shown?.prayer.name ?? "-")
                             .contentTransition(.interpolate)
                     }
                     .font(.title.bold())
-                    if let next {
-                        Text(Fmt.time(next.date)).font(.subheadline)
+                    if let shown {
+                        HStack(spacing: 10) {
+                            Label(Fmt.time(shown.date), systemImage: "speaker.wave.2")
+                            if let iq = shown.iqama {
+                                Label(Fmt.time(iq), systemImage: "person.3")
+                            }
+                        }
+                        .font(.subheadline)
+                        .labelStyle(.titleAndIcon)
                     }
-                    if let current {
+                    if let current, iqamaPending == nil {
                         Text("الحالية: \(current.prayer.name)").font(.caption).foregroundStyle(.white.opacity(0.8))
                     }
                 }
                 Spacer()
-                if let next {
-                    let total = max(1, next.date.timeIntervalSince(previous))
-                    let left = max(0, next.date.timeIntervalSince(now))
+                if let target {
+                    let total = max(1, target.timeIntervalSince(previous))
+                    let left = max(0, target.timeIntervalSince(now))
                     ZStack {
                         Circle().stroke(.white.opacity(0.2), lineWidth: 5)
                         Circle()
@@ -232,7 +247,7 @@ struct NextPrayerCard: View {
                             .rotationEffect(.degrees(-90))
                             .animation(.linear(duration: 1), value: left)
                         VStack(spacing: 0) {
-                            Text("متبقي").font(.caption2).foregroundStyle(.white.opacity(0.8))
+                            Text(iqamaPending != nil ? "للإقامة" : "متبقي").font(.caption2).foregroundStyle(.white.opacity(0.8))
                             Text(countdown(left))
                                 .font(.headline.monospacedDigit().bold())
                                 .contentTransition(.numericText(countsDown: true))
@@ -257,7 +272,7 @@ struct NextPrayerCard: View {
             .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
             .shadow(color: Theme.skyColors(for: now)[0].opacity(0.35), radius: 14, x: 0, y: 8)
             .onChange(of: now.startOfDay) { _, _ in recompute(now) }
-            .onChange(of: next?.date) { _, _ in
+            .onChange(of: target) { _, _ in
                 // لحظة دخول وقت الصلاة: نبضة قصيرة
                 pulse = true
                 DispatchQueue.main.asyncAfter(deadline: .now() + 3) { pulse = false }
@@ -277,8 +292,8 @@ struct NextPrayerCard: View {
         let newTimes = calc.times(for: day)
         let newTomorrow = calc.times(for: Calendar.current.date(byAdding: .day, value: 1, to: day) ?? day)
         // تجنب التحديث إذا ما تغير شي (منعاً لإعادة الرسم بدون داعي)
-        if newTimes.map(\.date) != times.map(\.date) { times = newTimes }
-        if newTomorrow.map(\.date) != tomorrow.map(\.date) { tomorrow = newTomorrow }
+        if newTimes != times { times = newTimes }
+        if newTomorrow != tomorrow { tomorrow = newTomorrow }
         computedDay = day
     }
 

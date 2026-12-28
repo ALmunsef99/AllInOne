@@ -11,16 +11,7 @@ enum Theme {
     static let bouncy = Animation.spring(response: 0.35, dampingFraction: 0.6)
 
     /// لون الخلفية حسب وقت اليوم (فجر، نهار، عصر، مغرب، ليل)
-    static func skyColors(for date: Date = Date()) -> [Color] {
-        let h = Calendar.current.component(.hour, from: date)
-        switch h {
-        case 4..<7:   return [Color(red: 0.36, green: 0.42, blue: 0.62), Color(red: 0.93, green: 0.66, blue: 0.55)] // فجر
-        case 7..<15:  return [Color(red: 0.16, green: 0.50, blue: 0.47), Color(red: 0.36, green: 0.68, blue: 0.62)] // نهار
-        case 15..<17: return [Color(red: 0.62, green: 0.48, blue: 0.24), Color(red: 0.84, green: 0.66, blue: 0.36)] // عصر
-        case 17..<19: return [Color(red: 0.58, green: 0.30, blue: 0.36), Color(red: 0.90, green: 0.52, blue: 0.38)] // مغرب
-        default:      return [Color(red: 0.10, green: 0.14, blue: 0.28), Color(red: 0.20, green: 0.27, blue: 0.45)] // ليل
-        }
-    }
+    static func skyColors(for date: Date = Date()) -> [Color] { SharedPalette.sky(for: date) }
 
     static func color(for category: ExpenseCategory) -> Color {
         switch category {
@@ -145,23 +136,40 @@ struct EmptyStateView: View {
     }
 }
 
-/// حقل إدخال رقم عشري يقبل الأرقام العربية والإنجليزية
+/// حقل إدخال رقم عشري يقبل الأرقام العربية والإنجليزية.
+/// النص المكتوب يبقى ملك الحقل أثناء الكتابة (لا يُعاد ضبطه من الخارج وهو نشط)،
+/// حتى تظهر الأرقام فوراً أثناء الكتابة.
 struct AmountField: View {
     var title: String
     @Binding var value: Double
     @State private var text: String = ""
+    @FocusState private var focused: Bool
 
     var body: some View {
         TextField(title, text: $text)
             .keyboardType(.decimalPad)
+            .focused($focused)
+            .foregroundStyle(.primary)
+            .environment(\.layoutDirection, .leftToRight)
+            .multilineTextAlignment(.trailing)
             .onAppear { text = value == 0 ? "" : Self.plain(value) }
             .onChange(of: text) { _, newValue in
-                value = Self.parse(newValue) ?? 0
+                let parsed = Self.parse(newValue) ?? 0
+                if parsed != value { value = parsed }
             }
             .onChange(of: value) { _, newValue in
-                // عند تعبئة القيمة من الخارج (مثلاً عند التعديل)
+                // تعبئة من الخارج فقط (مثلاً عند فتح عنصر للتعديل)، وليس أثناء الكتابة
+                guard !focused else { return }
                 if (Self.parse(text) ?? 0) != newValue {
                     text = newValue == 0 ? "" : Self.plain(newValue)
+                }
+            }
+            .toolbar {
+                if focused {
+                    ToolbarItemGroup(placement: .keyboard) {
+                        Spacer()
+                        Button("تم") { focused = false }.bold()
+                    }
                 }
             }
     }

@@ -5,11 +5,17 @@ struct RootView: View {
     @Environment(\.modelContext) private var context
     @Environment(\.scenePhase) private var scenePhase
     @Query private var tasks: [TaskItem]
+    @Query private var expenses: [ExpenseItem]
+    @AppStorage(AppKeys.monthlyBudget) private var budget: Double = 0
     @State private var selection = 0
 
     /// بصمة نصية للمهام حتى نعرف متى نحدّث الويدجت
     private var tasksSignature: String {
         tasks.map { "\($0.uid)|\($0.title)|\($0.isDone)|\($0.dueDate?.timeIntervalSince1970 ?? 0)" }.joined(separator: ";")
+    }
+
+    private var expensesSignature: String {
+        expenses.map { "\($0.amount)|\($0.categoryRaw)|\($0.date.timeIntervalSince1970)" }.joined(separator: ";") + "|\(budget)"
     }
 
     var body: some View {
@@ -42,6 +48,9 @@ struct RootView: View {
         .sensoryFeedback(.selection, trigger: selection)
         .onChange(of: tasksSignature) { _, _ in
             AppSync.updateWidget(tasks: tasks)
+        }
+        .onChange(of: expensesSignature) { _, _ in
+            AppSync.updateExpensesWidget(expenses: expenses)
         }
     }
 }

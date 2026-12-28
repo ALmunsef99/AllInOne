@@ -17,6 +17,45 @@ enum AppSync {
             .prefix(8)
             .map { WidgetTask(title: $0.title, time: $0.dueDate, isDone: $0.isDone) }
         WidgetTaskStore.save(Array(todays))
+
+        // عدد المهام لكل يوم (الشهر الماضي إلى بعد شهرين) لويدجت التقويم
+        let cal = Calendar.current
+        let from = cal.date(byAdding: .month, value: -1, to: today) ?? today
+        let to = cal.date(byAdding: .month, value: 2, to: today) ?? today
+        var counts: [String: Int] = [:]
+        for task in tasks where !task.isDone {
+            guard let due = task.dueDate, due >= from, due <= to else { continue }
+            counts[WidgetMonthTasks.key(due), default: 0] += 1
+        }
+        WidgetDataStore.save(WidgetMonthTasks(counts: counts), key: SharedStore.Keys.widgetMonthTasks)
+        WidgetCenter.shared.reloadAllTimelines()
+    }
+
+    /// يكتب ملخص مصاريف الشهر للويدجت
+    static func updateExpensesWidget(expenses: [ExpenseItem]) {
+        let cal = Calendar.current
+        let now = Date()
+        let month = expenses.filter { cal.isDate($0.date, equalTo: now, toGranularity: .month) }
+        let monthTotal = month.reduce(0) { $0 + $1.amount }
+        let todayTotal = month.filter { cal.isDateInToday($0.date) }.reduce(0) { $0 + $1.amount }
+        let budget = UserDefaults.standard.double(forKey: AppKeys.monthlyBudget)
+
+        let categories = ExpenseCategory.allCases.enumerated().compactMap { index, cat -> WidgetExpenses.Category? in
+            let total = month.filter { $0.category == cat }.reduce(0) { $0 + $1.amount }
+            guard total > 0 else { return nil }
+            return WidgetExpenses.Category(name: cat.title, symbol: cat.symbol, amountText: Fmt.money(total),
+                                           share: monthTotal > 0 ? total / monthTotal : 0, colorIndex: index)
+        }.sorted { $0.share > $1.share }
+
+        let summary = WidgetExpenses(
+            todayText: Fmt.money(todayTotal),
+            monthText: Fmt.money(monthTotal),
+            budgetText: budget > 0 ? Fmt.money(budget) : nil,
+            budgetRatio: budget > 0 ? monthTotal / budget : nil,
+            categories: categories,
+            month: now
+        )
+        WidgetDataStore.save(summary, key: SharedStore.Keys.widgetExpenses)
         WidgetCenter.shared.reloadAllTimelines()
     }
 
@@ -39,6 +78,9 @@ enum AppSync {
         }
         if let tasks = try? context.fetch(FetchDescriptor<TaskItem>()) {
             updateWidget(tasks: tasks)
+        }
+        if let expenses = try? context.fetch(FetchDescriptor<ExpenseItem>()) {
+            updateExpensesWidget(expenses: expenses)
         }
     }
 }

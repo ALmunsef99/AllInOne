@@ -87,6 +87,8 @@ enum Prayer: Int, CaseIterable, Identifiable, Codable {
 struct PrayerTime: Identifiable, Hashable {
     let prayer: Prayer
     let date: Date
+    /// وقت الإقامة (للصلوات الخمس فقط)
+    var iqama: Date? = nil
     var id: String { "\(prayer.rawValue)-\(date.timeIntervalSince1970)" }
 }
 
@@ -100,6 +102,25 @@ struct PrayerConfig: Equatable {
     var asr: AsrMethod
     /// تعديل يدوي بالدقائق لكل وقت بالترتيب: فجر، شروق، ظهر، عصر، مغرب، عشاء
     var offsets: [Int]
+    /// اسم المسجد المعروض
+    var mosqueName: String = ""
+    /// الإقامة بعد الأذان بالدقائق (بنفس ترتيب الأوقات)
+    var iqamaMinutes: [Int] = SharedStore.defaultIqamaMinutes
+    /// إقامة بوقت ثابت "HH:mm" (فارغ = حسب الدقائق)
+    var iqamaFixed: [String] = Array(repeating: "", count: 6)
+
+    static func parseInts(_ text: String, fallback: [Int]) -> [Int] {
+        var arr = text.split(separator: ",", omittingEmptySubsequences: false)
+            .map { Int($0.trimmingCharacters(in: .whitespaces)) ?? 0 }
+        if arr.count < 6 { arr += fallback.suffix(6 - arr.count) }
+        return Array(arr.prefix(6))
+    }
+
+    static func parseFixed(_ text: String) -> [String] {
+        var arr = text.split(separator: ",", omittingEmptySubsequences: false).map { String($0).trimmingCharacters(in: .whitespaces) }
+        while arr.count < 6 { arr.append("") }
+        return Array(arr.prefix(6))
+    }
 
     static func load(from defaults: UserDefaults = SharedStore.defaults) -> PrayerConfig {
         SharedStore.registerDefaults()
@@ -114,7 +135,10 @@ struct PrayerConfig: Equatable {
             cityName: defaults.string(forKey: SharedStore.Keys.cityName) ?? "مسقط",
             method: PrayerMethod(rawValue: defaults.string(forKey: SharedStore.Keys.method) ?? "") ?? .ummAlQura,
             asr: AsrMethod(rawValue: defaults.string(forKey: SharedStore.Keys.asrMethod) ?? "") ?? .standard,
-            offsets: offsets
+            offsets: offsets,
+            mosqueName: defaults.string(forKey: SharedStore.Keys.mosqueName) ?? "",
+            iqamaMinutes: parseInts(defaults.string(forKey: SharedStore.Keys.iqamaMinutes) ?? "", fallback: SharedStore.defaultIqamaMinutes),
+            iqamaFixed: parseFixed(defaults.string(forKey: SharedStore.Keys.iqamaFixed) ?? "")
         )
     }
 }
@@ -142,8 +166,31 @@ struct PrayerCalculator {
             let seconds = (h * 3600.0).rounded() + Double(config.offsets[prayer.rawValue] * 60)
             // تقريب للدقيقة
             let rounded = (seconds / 60).rounded() * 60
-            return PrayerTime(prayer: prayer, date: startOfDay.addingTimeInterval(rounded))
+            let adhan = startOfDay.addingTimeInterval(rounded)
+            return PrayerTime(prayer: prayer, date: adhan, iqama: iqamaTime(for: prayer, adhan: adhan, day: startOfDay, calendar: cal))
         }
+    }
+
+    /// وقت الإقامة: وقت ثابت إن وُجد (وكان بعد الأذان)، وإلا الأذان + الدقائق
+    private func iqamaTime(for prayer: Prayer, adhan: Date, day: Date, calendar: Calendar) -> Date? {
+        guard prayer.isPrayer else { return nil }
+        let fixed = config.iqamaFixed[prayer.rawValue]
+        let parts = fixed.split(separator: ":").compactMap { Int($0) }
+        if parts.count == 2,
+           let date = calendar.date(bySettingHour: parts[0], minute: parts[1], second: 0, of: day),
+           date > adhan, date.timeIntervalSince(adhan) < 3 * 3600 {
+            return date
+        }
+        return adhan.addingTimeInterval(Double(max(0, config.iqamaMinutes[prayer.rawValue])) * 60)
+    }
+
+    /// الحدث القادم: إما إقامة الصلاة الحالية (إذا ما جات بعد) أو أذان الصلاة القادمة
+    func nextEvent(after now: Date = Date()) -> (time: PrayerTime, isIqama: Bool, target: Date)? {
+        if let current = currentPrayer(at: now), let iq = current.iqama, iq > now {
+            return (current, true, iq)
+        }
+        if let next = nextPrayer(after: now) { return (next, false, next.date) }
+        return nil
     }
 
     /// الصلاة القادمة (تتجاوز الشروق) بعد لحظة معينة

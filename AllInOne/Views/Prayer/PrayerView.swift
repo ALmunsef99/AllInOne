@@ -1,4 +1,5 @@
 import SwiftUI
+import WidgetKit
 
 struct PrayerView: View {
     @AppStorage(SharedStore.Keys.cityName, store: SharedStore.defaults) private var cityName: String = "مسقط"
@@ -8,6 +9,9 @@ struct PrayerView: View {
     @AppStorage(SharedStore.Keys.asrMethod, store: SharedStore.defaults) private var asrRaw: String = AsrMethod.standard.rawValue
     @AppStorage(SharedStore.Keys.offsets, store: SharedStore.defaults) private var offsets: String = "0,0,0,0,0,0"
     @AppStorage(SharedStore.Keys.prayerNotifications, store: SharedStore.defaults) private var notificationsOn: Bool = true
+    @AppStorage(SharedStore.Keys.iqamaMinutes, store: SharedStore.defaults) private var iqamaMinutes: String = "25,0,20,20,10,20"
+    @AppStorage(SharedStore.Keys.iqamaFixed, store: SharedStore.defaults) private var iqamaFixed: String = ",,,,,"
+    @AppStorage(SharedStore.Keys.mosqueName, store: SharedStore.defaults) private var mosqueName: String = "جامع الريان"
     @State private var dayOffset = 0
 
     private var config: PrayerConfig { PrayerConfig.load() }
@@ -57,6 +61,7 @@ struct PrayerView: View {
                 }
             }
             .onChange(of: "\(lat)\(lng)\(methodRaw)\(asrRaw)\(offsets)") { _, _ in reschedule() }
+            .onChange(of: "\(iqamaMinutes)\(iqamaFixed)\(mosqueName)") { _, _ in WidgetCenter.shared.reloadAllTimelines() }
         }
     }
 
@@ -86,6 +91,19 @@ struct PrayerView: View {
         let times = calc.times(for: selectedDay)
         let next = calc.nextPrayer()
         return VStack(spacing: 0) {
+            HStack {
+                Label(config.mosqueName.isEmpty ? "أوقات الصلاة" : config.mosqueName, systemImage: "building.columns")
+                    .font(.subheadline.bold())
+                    .foregroundStyle(Theme.accent)
+                Spacer()
+                Text("الأذان").frame(width: 76)
+                Text("الإقامة").frame(width: 76)
+            }
+            .font(.caption.bold())
+            .foregroundStyle(.secondary)
+            .padding(.horizontal)
+            .padding(.vertical, 10)
+
             ForEach(times) { time in
                 let isNext = next?.prayer == time.prayer && next?.date.isSameDay(time.date) == true
                 HStack {
@@ -94,16 +112,34 @@ struct PrayerView: View {
                         .foregroundStyle(isNext ? .white : Theme.accent)
                     Text(time.prayer.name).font(.body.weight(isNext ? .bold : .regular))
                     Spacer()
-                    Text(Fmt.time(time.date)).font(.body.monospacedDigit())
+                    Text(Fmt.time(time.date))
+                        .font(.body.monospacedDigit())
+                        .frame(width: 76)
+                    Group {
+                        if let iq = time.iqama {
+                            Text(Fmt.time(iq))
+                        } else {
+                            Text("—")
+                        }
+                    }
+                    .font(.body.monospacedDigit().weight(.semibold))
+                    .foregroundStyle(isNext ? .white : Theme.accent)
+                    .frame(width: 76)
                 }
                 .padding(.horizontal)
                 .padding(.vertical, 12)
                 .foregroundStyle(isNext ? .white : (time.prayer.isPrayer ? .primary : .secondary))
-                .background(isNext ? Theme.accent : .clear, in: RoundedRectangle(cornerRadius: 12))
+                .background {
+                    if isNext {
+                        RoundedRectangle(cornerRadius: 14, style: .continuous)
+                            .fill(LinearGradient(colors: Theme.skyColors(), startPoint: .leading, endPoint: .trailing))
+                    }
+                }
             }
         }
         .padding(6)
-        .background(Theme.card, in: RoundedRectangle(cornerRadius: 18))
+        .cardSurface()
+        .animation(Theme.spring, value: dayOffset)
     }
 }
 
@@ -118,6 +154,9 @@ struct PrayerSettingsView: View {
     @AppStorage(SharedStore.Keys.offsets, store: SharedStore.defaults) private var offsetsText: String = "0,0,0,0,0,0"
     @AppStorage(SharedStore.Keys.prayerNotifications, store: SharedStore.defaults) private var notificationsOn: Bool = true
     @AppStorage(SharedStore.Keys.prayerSound, store: SharedStore.defaults) private var prayerSound: String = "prayer.caf"
+    @AppStorage(SharedStore.Keys.mosqueName, store: SharedStore.defaults) private var mosqueName: String = "جامع الريان"
+    @AppStorage(SharedStore.Keys.iqamaMinutes, store: SharedStore.defaults) private var iqamaMinutesText: String = "25,0,20,20,10,20"
+    @AppStorage(SharedStore.Keys.iqamaFixed, store: SharedStore.defaults) private var iqamaFixedText: String = ",,,,,"
 
     @State private var latText = ""
     @State private var lngText = ""
@@ -187,6 +226,19 @@ struct PrayerSettingsView: View {
             }
 
             Section {
+                TextField("اسم المسجد", text: $mosqueName)
+                ForEach(Prayer.allCases.filter(\.isPrayer)) { prayer in
+                    IqamaRow(prayer: prayer,
+                             minutes: iqamaMinutesBinding(prayer.rawValue),
+                             fixed: iqamaFixedBinding(prayer.rawValue))
+                }
+            } header: {
+                Text("الإقامة")
+            } footer: {
+                Text("حدد كم دقيقة بين الأذان والإقامة لكل صلاة، أو فعّل «وقت ثابت» إذا المسجد يقيم بوقت محدد (مثل الظهر ١:١٥).")
+            }
+
+            Section {
                 Toggle("إشعار الأذان", isOn: $notificationsOn)
                 NavigationLink {
                     SoundPickerView(kind: .prayer, selection: $prayerSound)
@@ -199,6 +251,7 @@ struct PrayerSettingsView: View {
             }
         }
         .navigationTitle("إعدادات الصلاة")
+        .scrollDismissesKeyboard(.interactively)
         .onAppear {
             latText = "\(lat)"
             lngText = "\(lng)"
@@ -226,6 +279,28 @@ struct PrayerSettingsView: View {
         latText = "\(lat)"; lngText = "\(lng)"
     }
 
+    private func iqamaMinutesBinding(_ index: Int) -> Binding<Int> {
+        Binding(
+            get: { PrayerConfig.parseInts(iqamaMinutesText, fallback: SharedStore.defaultIqamaMinutes)[index] },
+            set: { newValue in
+                var arr = PrayerConfig.parseInts(iqamaMinutesText, fallback: SharedStore.defaultIqamaMinutes)
+                arr[index] = newValue
+                iqamaMinutesText = arr.map(String.init).joined(separator: ",")
+            }
+        )
+    }
+
+    private func iqamaFixedBinding(_ index: Int) -> Binding<String> {
+        Binding(
+            get: { PrayerConfig.parseFixed(iqamaFixedText)[index] },
+            set: { newValue in
+                var arr = PrayerConfig.parseFixed(iqamaFixedText)
+                arr[index] = newValue
+                iqamaFixedText = arr.joined(separator: ",")
+            }
+        )
+    }
+
     private func offsetBinding(_ index: Int) -> Binding<Int> {
         Binding(
             get: { offsets[index] },
@@ -235,5 +310,68 @@ struct PrayerSettingsView: View {
                 offsetsText = arr.map(String.init).joined(separator: ",")
             }
         )
+    }
+}
+
+/// صف إعداد الإقامة لصلاة واحدة: دقائق بعد الأذان أو وقت ثابت
+private struct IqamaRow: View {
+    let prayer: Prayer
+    @Binding var minutes: Int
+    @Binding var fixed: String
+
+    private var isFixed: Binding<Bool> {
+        Binding(
+            get: { !fixed.isEmpty },
+            set: { on in fixed = on ? Self.format(defaultFixedDate) : "" }
+        )
+    }
+
+    private var defaultFixedDate: Date {
+        let hour: Int
+        switch prayer {
+        case .fajr: hour = 5
+        case .dhuhr: hour = 12
+        case .asr: hour = 15
+        case .maghrib: hour = 18
+        default: hour = 19
+        }
+        return Calendar.current.date(bySettingHour: hour, minute: 30, second: 0, of: Date()) ?? Date()
+    }
+
+    private var fixedDate: Binding<Date> {
+        Binding(
+            get: {
+                let p = fixed.split(separator: ":").compactMap { Int($0) }
+                guard p.count == 2 else { return defaultFixedDate }
+                return Calendar.current.date(bySettingHour: p[0], minute: p[1], second: 0, of: Date()) ?? defaultFixedDate
+            },
+            set: { fixed = Self.format($0) }
+        )
+    }
+
+    static func format(_ date: Date) -> String {
+        let c = Calendar.current.dateComponents([.hour, .minute], from: date)
+        return String(format: "%02d:%02d", c.hour ?? 0, c.minute ?? 0)
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Label(prayer.name, systemImage: prayer.symbol)
+                    .font(.headline)
+                Spacer()
+                Toggle("وقت ثابت", isOn: isFixed.animation(Theme.spring))
+                    .labelsHidden()
+                Text("وقت ثابت").font(.caption).foregroundStyle(.secondary)
+            }
+            if fixed.isEmpty {
+                Stepper(value: $minutes, in: 0...60) {
+                    Text("بعد الأذان بـ \(Fmt.localDigits(minutes)) دقيقة")
+                }
+            } else {
+                DatePicker("الإقامة الساعة", selection: fixedDate, displayedComponents: .hourAndMinute)
+            }
+        }
+        .padding(.vertical, 4)
     }
 }

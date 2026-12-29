@@ -4,7 +4,7 @@ import SwiftData
 @main
 struct AllInOneApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
-    let container: ModelContainer
+    private let container = AppDatabase.container
 
     init() {
         SharedStore.registerDefaults()
@@ -14,13 +14,6 @@ struct AllInOneApp: App {
             AppKeys.budgetWarnPercent: 80.0,
             AppKeys.showHijriInCalendar: true
         ])
-        do {
-            container = try ModelContainer(for:
-                TaskItem.self, NoteItem.self, AlarmItem.self,
-                ExpenseItem.self, GoalItem.self, SubscriptionItem.self)
-        } catch {
-            fatalError("تعذر إنشاء قاعدة البيانات: \(error)")
-        }
     }
 
     var body: some Scene {

@@ -11,6 +11,7 @@ final class NotificationManager: NSObject, UNUserNotificationCenterDelegate {
     static let alarmCategory = "ALARM"
     static let snoozeAction = "SNOOZE"
     static let prayerDaysToSchedule = 6
+    static let preAlertDaysToSchedule = 2
 
     func configure() {
         center.delegate = self
@@ -54,15 +55,29 @@ final class NotificationManager: NSObject, UNUserNotificationCenterDelegate {
 
     @MainActor
     func scheduleTask(_ task: TaskItem) {
-        let id = "task-\(task.uid.uuidString)"
-        center.removePendingNotificationRequests(withIdentifiers: [id])
-        guard task.hasReminder, !task.isDone, let date = task.reminderDate, date > Date() else { return }
-        add(id: id, title: "تذكير بمهمة", body: task.title, sound: .default, trigger: dateTrigger(date))
+        cancelTask(task)
+        guard task.hasReminder, !task.isDone, let base = task.baseDate, let recurrence = task.recurrence else { return }
+        let sound = SoundLibrary.notificationSound(named: task.soundName)
+        let alerts = ReminderPlanner.plan(base: base, recurrence: recurrence, leads: task.alertLeads, now: Date())
+        for (index, alert) in alerts.enumerated() {
+            let title = alert.lead > 0
+                ? "تذكير: باقي \(AlertLead.duration(alert.lead, digits: Fmt.localDigits))"
+                : "تذكير بمهمة"
+            let trigger: UNNotificationTrigger
+            switch alert.when {
+            case .once(let date): trigger = dateTrigger(date)
+            case .repeating(let components): trigger = UNCalendarNotificationTrigger(dateMatching: components, repeats: true)
+            }
+            add(id: "task-\(task.uid.uuidString)-\(index)", title: title,
+                body: "\(task.title) • \(Fmt.time(alert.occurrence))", sound: sound, trigger: trigger)
+        }
     }
 
     @MainActor
     func cancelTask(_ task: TaskItem) {
-        center.removePendingNotificationRequests(withIdentifiers: ["task-\(task.uid.uuidString)"])
+        let id = "task-\(task.uid.uuidString)"
+        center.removePendingNotificationRequests(
+            withIdentifiers: [id] + (0..<ReminderPlanner.maxAlerts).map { "\(id)-\($0)" })
     }
 
     // MARK: - المنبه
@@ -78,9 +93,16 @@ final class NotificationManager: NSObject, UNUserNotificationCenterDelegate {
         let body = alarm.label.isEmpty ? String(format: "%02d:%02d", alarm.hour, alarm.minute) : alarm.label
         let info: [AnyHashable: Any] = ["alarmSound": alarm.soundName, "alarmBody": body]
         let count = max(0, min(alarm.followUps, 4))
+        let pre = alarm.preAlertMinutes
+        let preSound = SoundLibrary.notificationSound(named: alarm.preSoundName)
+        let preTitle = "المنبه بعد \(AlertLead.duration(pre, digits: Fmt.localDigits))"
 
         if alarm.repeatDays.isEmpty {
             guard let fire = alarm.scheduledFire, fire > Date() else { return }
+            let preFire = fire.addingTimeInterval(Double(-pre * 60))
+            if pre > 0, preFire > Date() {
+                add(id: "\(prefix)-once-pre", title: preTitle, body: body, sound: preSound, trigger: dateTrigger(preFire))
+            }
             for k in 0...count {
                 let date = fire.addingTimeInterval(Double(k * 60))
                 add(id: "\(prefix)-once-\(k)", title: title, body: body, sound: sound,
@@ -91,6 +113,17 @@ final class NotificationManager: NSObject, UNUserNotificationCenterDelegate {
             let everyDay = Set(alarm.repeatDays).count == 7
             let days: [Int] = everyDay ? [0] : alarm.repeatDays
             for day in days {
+                if pre > 0 {
+                    var total = alarm.hour * 60 + alarm.minute - pre
+                    var weekday = day
+                    if total < 0 { total += 24 * 60; weekday = (weekday + 5) % 7 + 1 }
+                    var comps = DateComponents()
+                    if !everyDay { comps.weekday = weekday }
+                    comps.hour = total / 60
+                    comps.minute = total % 60
+                    add(id: "\(prefix)-d\(day)-pre", title: preTitle, body: body, sound: preSound,
+                        trigger: UNCalendarNotificationTrigger(dateMatching: comps, repeats: true))
+                }
                 for k in 0...count {
                     var total = alarm.hour * 60 + alarm.minute + k
                     var weekday = day
@@ -119,7 +152,34 @@ final class NotificationManager: NSObject, UNUserNotificationCenterDelegate {
         guard enabled else { return }
         let calc = PrayerCalculator(config: config)
         let now = Date()
-        let sound = SoundLibrary.notificationSound(named: SharedStore.defaults.string(forKey: SharedStore.Keys.prayerSound) ?? "prayer.caf")
+        let store = SharedStore.defaults
+        let sound = SoundLibrary.notificationSound(named: store.string(forKey: SharedStore.Keys.prayerSound) ?? "prayer.caf")
+
+        // التنبيهات المسبقة (قبل الأذان / قبل الإقامة) ليومين فقط، حتى لا تأخذ حصة بقية الإشعارات
+        let preAdhan = store.integer(forKey: SharedStore.Keys.preAdhanMinutes)
+        let preIqama = store.integer(forKey: SharedStore.Keys.preIqamaMinutes)
+        let preSound = SoundLibrary.notificationSound(named: store.string(forKey: SharedStore.Keys.prePrayerSound) ?? "reminder_chime.caf")
+        for offset in 0..<Self.preAlertDaysToSchedule where preAdhan > 0 || preIqama > 0 {
+            guard let day = Calendar.current.date(byAdding: .day, value: offset, to: now) else { continue }
+            for time in calc.times(for: day) where time.prayer.isPrayer {
+                let stamp = Int(time.date.timeIntervalSince1970)
+                let beforeAdhan = time.date.addingTimeInterval(Double(-preAdhan * 60))
+                if preAdhan > 0, beforeAdhan > now {
+                    add(id: "prayer-preadhan-\(stamp)",
+                        title: "باقي \(AlertLead.duration(preAdhan, digits: Fmt.localDigits)) على أذان \(time.prayer.name)",
+                        body: "الأذان \(Fmt.time(time.date))", sound: preSound, trigger: dateTrigger(beforeAdhan))
+                }
+                if preIqama > 0, let iqama = time.iqama {
+                    let beforeIqama = iqama.addingTimeInterval(Double(-preIqama * 60))
+                    if beforeIqama > now, beforeIqama > time.date {
+                        add(id: "prayer-preiqama-\(stamp)",
+                            title: "باقي \(AlertLead.duration(preIqama, digits: Fmt.localDigits)) على إقامة \(time.prayer.name)",
+                            body: "الإقامة \(Fmt.time(iqama))", sound: preSound, trigger: dateTrigger(beforeIqama))
+                    }
+                }
+            }
+        }
+
         for offset in 0..<Self.prayerDaysToSchedule {
             guard let day = Calendar.current.date(byAdding: .day, value: offset, to: now) else { continue }
             for time in calc.times(for: day) where time.prayer.isPrayer && time.date > now {
@@ -143,12 +203,12 @@ final class NotificationManager: NSObject, UNUserNotificationCenterDelegate {
         var renewal = sub.nextRenewal
         for _ in 0..<3 {
             if let dayBefore = cal.date(byAdding: .day, value: -sub.remindDaysBefore, to: renewal),
-               let fire = cal.date(bySettingHour: 9, minute: 0, second: 0, of: dayBefore),
+               let fire = cal.date(bySettingHour: sub.remindMinuteOfDay / 60, minute: sub.remindMinuteOfDay % 60, second: 0, of: dayBefore),
                fire > Date() {
-                let when = sub.remindDaysBefore == 0 ? "اليوم" : "بعد \(sub.remindDaysBefore) يوم"
+                let when = sub.remindDaysBefore == 0 ? "اليوم" : "بعد \(AlertLead.duration(sub.remindDaysBefore * 1440, digits: Fmt.localDigits))"
                 add(id: id, title: "تجديد اشتراك \(sub.name)",
                     body: "يتجدد اشتراك \(sub.name) \(when) بمبلغ \(Fmt.money(sub.price))",
-                    sound: .default, trigger: dateTrigger(fire))
+                    sound: SoundLibrary.notificationSound(named: sub.soundName), trigger: dateTrigger(fire))
                 return
             }
             renewal = cal.date(byAdding: sub.cycle == .monthly ? .month : .year, value: 1, to: renewal) ?? renewal
@@ -160,11 +220,12 @@ final class NotificationManager: NSObject, UNUserNotificationCenterDelegate {
         center.removePendingNotificationRequests(withIdentifiers: ["sub-\(sub.uid.uuidString)"])
     }
 
-    // MARK: - تنبيه فوري (الميزانية)
+    // MARK: - تنبيه فوري (الميزانية وتسجيل المصاريف)
 
     func notifyNow(id: String, title: String, body: String) {
         let trigger = UNTimeIntervalNotificationTrigger(timeInterval: 1, repeats: false)
-        add(id: id, title: title, body: body, sound: .default, trigger: trigger)
+        let sound = UserDefaults.standard.string(forKey: AppKeys.expenseSound) ?? SoundLibrary.systemDefault
+        add(id: id, title: title, body: body, sound: SoundLibrary.notificationSound(named: sound), trigger: trigger)
     }
 
     // MARK: - UNUserNotificationCenterDelegate

@@ -105,6 +105,9 @@ struct SubscriptionEditorView: View {
     @State private var cycle: BillingCycle = .monthly
     @State private var renewal = Date()
     @State private var remindDays = 2
+    @State private var remindTime = Calendar.current.date(bySettingHour: 9, minute: 0, second: 0, of: Date()) ?? Date()
+    @State private var sound = "default"
+    @State private var loaded = false
     @State private var notes = ""
 
     var body: some View {
@@ -120,10 +123,12 @@ struct SubscriptionEditorView: View {
                     DatePicker("تاريخ التجديد", selection: $renewal, displayedComponents: .date)
                 }
                 Section {
-                    Stepper(remindDays == 0 ? "التذكير: يوم التجديد" : "التذكير قبل \(Fmt.localDigits(remindDays)) يوم",
+                    Stepper(remindDays == 0 ? "التذكير: يوم التجديد" : "التذكير قبل \(AlertLead.duration(remindDays * 1440, digits: Fmt.localDigits))",
                             value: $remindDays, in: 0...30)
+                    DatePicker("وقت التذكير", selection: $remindTime, displayedComponents: .hourAndMinute)
+                    SoundRow(selection: $sound)
                 } footer: {
-                    Text("يصلك إشعار الساعة ٩ صباحاً قبل موعد التجديد بعدد الأيام المحدد.")
+                    Text("يصلك إشعار قبل موعد التجديد بعدد الأيام المحدد، في الوقت والنغمة اللي تختارها.")
                 }
                 Section {
                     TextField("ملاحظات (اختياري)", text: $notes, axis: .vertical)
@@ -148,7 +153,12 @@ struct SubscriptionEditorView: View {
                 }
             }
             .onAppear {
+                guard !loaded else { return }
+                loaded = true
                 if let sub {
+                    sound = sub.soundName
+                    remindTime = Calendar.current.date(bySettingHour: sub.remindMinuteOfDay / 60,
+                                                       minute: sub.remindMinuteOfDay % 60, second: 0, of: Date()) ?? remindTime
                     name = sub.name; price = sub.price; cycle = sub.cycle
                     renewal = sub.renewalDate; remindDays = sub.remindDaysBefore; notes = sub.notes
                 }
@@ -167,6 +177,9 @@ struct SubscriptionEditorView: View {
                                     remindDaysBefore: remindDays, notes: notes)
             context.insert(item)
         }
+        let hm = Calendar.current.dateComponents([.hour, .minute], from: remindTime)
+        item.remindMinuteOfDay = (hm.hour ?? 9) * 60 + (hm.minute ?? 0)
+        item.soundName = sound
         NotificationManager.shared.scheduleSubscription(item)
         dismiss()
     }

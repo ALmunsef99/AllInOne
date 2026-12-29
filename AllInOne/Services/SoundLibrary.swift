@@ -34,6 +34,13 @@ enum SoundLibrary {
         SoundOption(fileName: "prayer_soft.caf", title: "نغمة عود", isCustom: false)
     ]
 
+    static let builtInReminders: [SoundOption] = [
+        SoundOption(fileName: "reminder_chime.caf", title: "رنة قصيرة", isCustom: false),
+        SoundOption(fileName: "reminder_double.caf", title: "نقرتين", isCustom: false),
+        SoundOption(fileName: "reminder_drop.caf", title: "قطرة", isCustom: false),
+        SoundOption(fileName: "reminder_melody.caf", title: "لحن خفيف", isCustom: false)
+    ]
+
     static let systemOption = SoundOption(fileName: systemDefault, title: "صوت النظام الافتراضي", isCustom: false)
 
     // MARK: - مجلد الأصوات المستوردة
@@ -59,11 +66,12 @@ enum SoundLibrary {
             }
     }
 
-    static func alarmOptions() -> [SoundOption] { builtInAlarms + builtInPrayer + customSounds() + [systemOption] }
-    static func prayerOptions() -> [SoundOption] { builtInPrayer + customSounds() + builtInAlarms + [systemOption] }
+    static func allOptions() -> [SoundOption] {
+        builtInReminders + builtInAlarms + builtInPrayer + customSounds() + [systemOption]
+    }
 
     static func title(for fileName: String) -> String {
-        (alarmOptions().first { $0.fileName == fileName })?.title ?? "صوت النظام الافتراضي"
+        (allOptions().first { $0.fileName == fileName })?.title ?? "صوت النظام الافتراضي"
     }
 
     /// رابط الملف للتشغيل التجريبي

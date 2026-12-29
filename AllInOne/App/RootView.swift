@@ -11,7 +11,7 @@ struct RootView: View {
 
     /// بصمة نصية للمهام حتى نعرف متى نحدّث الويدجت
     private var tasksSignature: String {
-        tasks.map { "\($0.uid)|\($0.title)|\($0.isDone)|\($0.dueDate?.timeIntervalSince1970 ?? 0)" }.joined(separator: ";")
+        tasks.map { "\($0.uid)|\($0.title)|\($0.isDone)|\($0.dueDate?.timeIntervalSince1970 ?? 0)|\($0.repeatRaw)|\($0.repeatDaysText)" }.joined(separator: ";")
     }
 
     private var expensesSignature: String {

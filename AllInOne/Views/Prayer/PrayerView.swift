@@ -158,6 +158,9 @@ struct PrayerSettingsView: View {
     @AppStorage(SharedStore.Keys.iqamaMinutes, store: SharedStore.defaults) private var iqamaMinutesText: String = "20,0,20,30,10,20"
     @AppStorage(SharedStore.Keys.iqamaFixed, store: SharedStore.defaults) private var iqamaFixedText: String = ",,,,,"
 
+    @AppStorage(SharedStore.Keys.preAdhanMinutes, store: SharedStore.defaults) private var preAdhan = 0
+    @AppStorage(SharedStore.Keys.preIqamaMinutes, store: SharedStore.defaults) private var preIqama = 0
+    @AppStorage(SharedStore.Keys.prePrayerSound, store: SharedStore.defaults) private var preSound = "reminder_chime.caf"
     @State private var latText = ""
     @State private var lngText = ""
 
@@ -254,6 +257,17 @@ struct PrayerSettingsView: View {
             } footer: {
                 Text("تُجدول إشعارات الأذان لـ \(Fmt.localDigits(NotificationManager.prayerDaysToSchedule)) أيام قادمة، وتتجدد تلقائياً كلما فتحت التطبيق.")
             }
+
+            Section {
+                PreAlertPicker(title: "قبل الأذان", minutes: $preAdhan)
+                PreAlertPicker(title: "قبل الإقامة", minutes: $preIqama, choices: [5, 10, 15, 20])
+                if preAdhan > 0 || preIqama > 0 { SoundRow(title: "نغمة التنبيه المسبق", selection: $preSound) }
+            } header: {
+                Text("تنبيه مسبق")
+            } footer: {
+                Text("تُجدول ليومين قادمين وتتجدد كلما فتحت التطبيق، لأن iOS يحدد عدد الإشعارات. تنبيه الإقامة يُتجاوز إذا كان وقته قبل الأذان.")
+            }
+            .disabled(!notificationsOn)
         }
         .navigationTitle("إعدادات الصلاة")
         .scrollDismissesKeyboard(.interactively)

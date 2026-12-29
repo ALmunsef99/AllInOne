@@ -101,11 +101,9 @@ struct HomeView: View {
                     HStack {
                         Button {
                             withAnimation(Theme.spring) {
-                                task.isDone = true
-                                task.completedAt = Date()
+                                task.toggleDone()
                             }
                             completedCount += 1
-                            NotificationManager.shared.cancelTask(task)
                         } label: {
                             Image(systemName: "circle").font(.title3)
                                 .foregroundStyle(Theme.accent)

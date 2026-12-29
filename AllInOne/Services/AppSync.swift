@@ -24,8 +24,14 @@ enum AppSync {
         let to = cal.date(byAdding: .month, value: 2, to: today) ?? today
         var counts: [String: Int] = [:]
         for task in tasks where !task.isDone {
-            guard let due = task.dueDate, due >= from, due <= to else { continue }
-            counts[WidgetMonthTasks.key(due), default: 0] += 1
+            guard let due = task.dueDate else { continue }
+            if due >= from, due <= to { counts[WidgetMonthTasks.key(due), default: 0] += 1 }
+            guard task.repeatRule != .none, let recurrence = task.recurrence else { continue }
+            var cursor = max(due, from)
+            while let next = recurrence.next(after: cursor), next <= to {
+                counts[WidgetMonthTasks.key(next), default: 0] += 1
+                cursor = next
+            }
         }
         WidgetDataStore.save(WidgetMonthTasks(counts: counts), key: SharedStore.Keys.widgetMonthTasks)
         WidgetCenter.shared.reloadAllTimelines()
@@ -77,6 +83,10 @@ enum AppSync {
             }
         }
         if let tasks = try? context.fetch(FetchDescriptor<TaskItem>()) {
+            // تجديد مواعيد المهام المتكررة
+            for task in tasks where task.repeatRule != .none && !task.isDone {
+                NotificationManager.shared.scheduleTask(task)
+            }
             updateWidget(tasks: tasks)
         }
         if let expenses = try? context.fetch(FetchDescriptor<ExpenseItem>()) {

@@ -86,6 +86,9 @@ struct AlarmEditorView: View {
     @State private var days: Set<Int> = []
     @State private var sound: String = "alarm_classic.caf"
     @State private var followUps = 2
+    @State private var preAlert = 0
+    @State private var preSound = "reminder_chime.caf"
+    @State private var loaded = false
 
     /// ترتيب الأيام بدءاً من السبت
     static let orderedDays = [7, 1, 2, 3, 4, 5, 6]
@@ -138,6 +141,15 @@ struct AlarmEditorView: View {
                     Text("التنبيهات الإضافية ترن كل دقيقة بعد التنبيه الأول، حتى لا يفوتك المنبه. يمكنك الضغط مطولاً على الإشعار واختيار «غفوة ٥ دقائق».")
                 }
 
+                Section {
+                    PreAlertPicker(title: "تنبيه مسبق", minutes: $preAlert)
+                    if preAlert > 0 { SoundRow(title: "نغمة التنبيه المسبق", selection: $preSound) }
+                } header: {
+                    Text("قبل المنبه")
+                } footer: {
+                    Text("إشعار يسبق المنبه، وبعدها يرن المنبه في وقته.")
+                }
+
                 if let alarm {
                     Section {
                         Button(role: .destructive) {
@@ -159,12 +171,17 @@ struct AlarmEditorView: View {
     }
 
     private func load() {
+        // onAppear يتكرر عند الرجوع من شاشة النغمات، فلا نمسح ما اختاره المستخدم
+        guard !loaded else { return }
+        loaded = true
         guard let alarm else { return }
         time = Calendar.current.date(bySettingHour: alarm.hour, minute: alarm.minute, second: 0, of: Date()) ?? Date()
         label = alarm.label
         days = Set(alarm.repeatDays)
         sound = alarm.soundName
         followUps = alarm.followUps
+        preAlert = alarm.preAlertMinutes
+        preSound = alarm.preSoundName
     }
 
     private func save() {
@@ -176,6 +193,8 @@ struct AlarmEditorView: View {
         item.repeatDays = Array(days).sorted()
         item.soundName = sound
         item.followUps = followUps
+        item.preAlertMinutes = preAlert
+        item.preSoundName = preSound
         item.isEnabled = true
         item.scheduledFire = item.repeatDays.isEmpty ? item.nextOneShotDate() : nil
         if alarm == nil { context.insert(item) }

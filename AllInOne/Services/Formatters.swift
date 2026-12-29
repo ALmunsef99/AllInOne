@@ -57,6 +57,13 @@ enum Fmt {
         return f.string(from: date)
     }
 
+    /// أيام الأسبوع المختارة بدءاً من السبت
+    static func weekdays(_ days: Set<Int>) -> String {
+        let names = ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"]
+        if days.count == 7 { return "كل يوم" }
+        return [7, 1, 2, 3, 4, 5, 6].filter(days.contains).map { names[$0 - 1] }.joined(separator: "، ")
+    }
+
     static func localDigits(_ n: Int) -> String {
         let f = NumberFormatter()
         f.locale = locale
@@ -70,6 +77,7 @@ enum AppKeys {
     static let monthlyBudget = "expenses.monthlyBudget"
     static let budgetWarnPercent = "expenses.budgetWarnPercent"
     static let lastBudgetAlert = "expenses.lastBudgetAlert"
+    static let expenseSound = "expenses.alertSound"
     static let showHijriInCalendar = "calendar.showHijri"
     static let didOnboard = "app.didOnboard"
 }

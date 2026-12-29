@@ -14,6 +14,61 @@ final class TaskItem {
     var isDone: Bool = false
     var completedAt: Date?
     var createdAt: Date = Date()
+    // حقول التكرار والتنبيه (نصوص بقيم افتراضية حتى تُرقّى البيانات القديمة بأمان)
+    var repeatRaw: String = "none"
+    /// أيام الأسبوع المختارة "1,3,5" (1 = الأحد)
+    var repeatDaysText: String = ""
+    /// أول موعد للتكرار
+    var repeatAnchor: Date?
+    /// كم دقيقة قبل الموعد لكل تنبيه "0,1440". فارغ = مهمة من نسخة قديمة
+    var alertsText: String = ""
+    var soundName: String = "default"
+
+    var repeatRule: RepeatRule { RepeatRule(rawValue: repeatRaw) ?? .none }
+    var repeatDays: Set<Int> { Set(AlertLead.parse(repeatDaysText)) }
+
+    /// الموعد الذي تُحسب منه التنبيهات
+    var baseDate: Date? { (dueDate ?? reminderDate).map { ReminderPlanner.floorToMinute($0) } }
+
+    var alertLeads: [Int] {
+        if !alertsText.isEmpty { return AlertLead.parse(alertsText) }
+        // مهمة قديمة: وقت تذكير واحد منفصل عن الموعد
+        if let due = dueDate, let reminder = reminderDate {
+            let gap = ReminderPlanner.floorToMinute(due).timeIntervalSince(ReminderPlanner.floorToMinute(reminder))
+            return [Int(gap / 60)]
+        }
+        return [0]
+    }
+
+    var recurrence: Recurrence? {
+        guard let base = baseDate else { return nil }
+        return Recurrence(rule: repeatRule, weekdays: repeatDays, anchor: repeatAnchor ?? base)
+    }
+
+    /// موعد المهمة في يوم معين (يشمل مواعيد التكرار القادمة)
+    func occurrence(on day: Date) -> Date? {
+        guard let base = baseDate else { return nil }
+        if base.isSameDay(day) { return base }
+        guard repeatRule != .none, !isDone, day.startOfDay > base else { return nil }
+        return recurrence?.occurrence(on: day)
+    }
+
+    /// تبديل حالة الإنجاز. المهمة المتكررة تُسجَّل نسخة منها كمكتملة وينتقل موعدها للمرة القادمة
+    @MainActor
+    func toggleDone() {
+        if !isDone, repeatRule != .none, let base = baseDate, let next = recurrence?.next(after: max(base, Date())) {
+            let record = TaskItem(title: title, notes: notes, dueDate: dueDate)
+            record.isDone = true
+            record.completedAt = Date()
+            modelContext?.insert(record)
+            if dueDate != nil { dueDate = next }
+            if reminderDate != nil { reminderDate = next }
+        } else {
+            isDone.toggle()
+            completedAt = isDone ? Date() : nil
+        }
+        NotificationManager.shared.scheduleTask(self)
+    }
 
     init(title: String, notes: String = "", dueDate: Date? = nil, hasReminder: Bool = false, reminderDate: Date? = nil) {
         self.uid = UUID()
@@ -62,6 +117,9 @@ final class AlarmItem {
     var followUps: Int = 2
     /// موعد التنبيه القادم للمنبه غير المتكرر (يُستخدم لإطفائه تلقائياً بعد أن يرن)
     var scheduledFire: Date?
+    /// تنبيه مسبق قبل المنبه بالدقائق (0 = بدون)
+    var preAlertMinutes: Int = 0
+    var preSoundName: String = "reminder_chime.caf"
 
     init(hour: Int, minute: Int, label: String = "", repeatDays: [Int] = [], soundName: String = "alarm_classic.caf", followUps: Int = 2) {
         self.uid = UUID()
@@ -162,6 +220,9 @@ final class SubscriptionItem {
     /// تاريخ التجديد كما أدخله المستخدم (يُحسب التجديد القادم تلقائياً)
     var renewalDate: Date = Date()
     var remindDaysBefore: Int = 2
+    /// وقت التذكير بالدقائق من بداية اليوم (540 = ٩ صباحاً)
+    var remindMinuteOfDay: Int = 540
+    var soundName: String = "default"
     var notes: String = ""
 
     var cycle: BillingCycle {

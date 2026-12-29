@@ -3,7 +3,17 @@ import UniformTypeIdentifiers
 
 /// شاشة اختيار صوت: الأصوات المدمجة + المستوردة، مع تجربة الصوت واستيراد ملف من الجوال
 struct SoundPickerView: View {
-    enum Kind { case alarm, prayer }
+    enum Kind {
+        case alarm, prayer, reminder
+
+        var title: String {
+            switch self {
+            case .alarm: return "صوت المنبه"
+            case .prayer: return "صوت الأذان"
+            case .reminder: return "نغمة التنبيه"
+            }
+        }
+    }
 
     let kind: Kind
     @Binding var selection: String
@@ -16,8 +26,11 @@ struct SoundPickerView: View {
     @State private var importing = false
 
     private var builtIns: [SoundOption] {
-        kind == .alarm ? SoundLibrary.builtInAlarms + SoundLibrary.builtInPrayer
-                       : SoundLibrary.builtInPrayer + SoundLibrary.builtInAlarms
+        switch kind {
+        case .alarm: return SoundLibrary.builtInAlarms + SoundLibrary.builtInPrayer + SoundLibrary.builtInReminders
+        case .prayer: return SoundLibrary.builtInPrayer + SoundLibrary.builtInAlarms + SoundLibrary.builtInReminders
+        case .reminder: return SoundLibrary.builtInReminders + SoundLibrary.builtInAlarms + SoundLibrary.builtInPrayer
+        }
     }
     private var customs: [SoundOption] { options.filter(\.isCustom) }
 
@@ -49,7 +62,7 @@ struct SoundPickerView: View {
                             for i in offsets {
                                 let option = customs[i]
                                 if selection == option.fileName {
-                                    selection = kind == .alarm ? SoundLibrary.builtInAlarms[0].fileName : SoundLibrary.builtInPrayer[0].fileName
+                                    selection = builtIns[0].fileName
                                 }
                                 SoundLibrary.delete(option)
                             }
@@ -66,7 +79,7 @@ struct SoundPickerView: View {
                 row(SoundLibrary.systemOption)
             }
         }
-        .navigationTitle(kind == .prayer ? "صوت الأذان" : "صوت المنبه")
+        .navigationTitle(kind.title)
         .navigationBarTitleDisplayMode(.inline)
         .onAppear(perform: reload)
         .onDisappear { preview.stop() }

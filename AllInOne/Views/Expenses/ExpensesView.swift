@@ -53,6 +53,11 @@ struct ExpensesView: View {
                 } label: {
                     Label("التقرير حسب الفئة", systemImage: "chart.pie")
                 }
+                NavigationLink {
+                    ApplePaySetupView()
+                } label: {
+                    Label("تسجيل Apple Pay تلقائياً", systemImage: "wave.3.right.circle")
+                }
             }
 
             if groupedByDay.isEmpty {
@@ -258,7 +263,9 @@ struct BudgetSettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @AppStorage(AppKeys.monthlyBudget) private var budget: Double = 0
     @AppStorage(AppKeys.budgetWarnPercent) private var warnPercent: Double = 80
+    @AppStorage(AppKeys.expenseSound) private var alertSound = "default"
     @State private var value: Double = 0
+    @State private var loaded = false
 
     var body: some View {
         NavigationStack {
@@ -273,6 +280,11 @@ struct BudgetSettingsView: View {
                 Section("التنبيه عند") {
                     Stepper("\(Fmt.percent(warnPercent)) من الميزانية", value: $warnPercent, in: 50...95, step: 5)
                 }
+                Section {
+                    SoundRow(selection: $alertSound)
+                } footer: {
+                    Text("لتنبيه الميزانية، وإشعار تسجيل دفعات Apple Pay.")
+                }
             }
             .navigationTitle("الميزانية")
             .navigationBarTitleDisplayMode(.inline)
@@ -286,9 +298,13 @@ struct BudgetSettingsView: View {
                     }
                 }
             }
-            .onAppear { value = budget }
+            .onAppear {
+                guard !loaded else { return }
+                loaded = true
+                value = budget
+            }
         }
-        .presentationDetents([.medium])
+        .presentationDetents([.medium, .large])
     }
 }
 

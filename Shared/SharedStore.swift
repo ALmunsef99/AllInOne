@@ -32,6 +32,9 @@ enum SharedStore {
         static let prayerNotifications = "prayer.notificationsEnabled"
         static let widgetTasks = "widget.todayTasks"
         static let prayerSound = "prayer.sound"
+        static let preAdhanMinutes = "prayer.preAdhanMinutes"   // 0 = بدون
+        static let preIqamaMinutes = "prayer.preIqamaMinutes"
+        static let prePrayerSound = "prayer.preSound"
         static let mosqueName = "prayer.mosqueName"
         static let iqamaMinutes = "prayer.iqamaMinutes"   // "20,0,20,30,10,20"
         static let iqamaFixed = "prayer.iqamaFixed"       // ",,13:15,,,"

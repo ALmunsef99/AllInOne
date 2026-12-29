@@ -23,9 +23,9 @@ enum WFmt {
     static func dayMonth(_ date: Date) -> String { make("dMMMM").string(from: date) }
     static func monthYear(_ date: Date) -> String { make("MMMMyyyy").string(from: date) }
     static func dayNumber(_ date: Date) -> String { make("d").string(from: date) }
-    static func hijri(_ date: Date) -> String { make("dMMMMyyyy", calendar: .islamicUmmAlQura).string(from: date) }
-    static func hijriDay(_ date: Date) -> String { make("d", calendar: .islamicUmmAlQura).string(from: date) }
-    static func hijriMonth(_ date: Date) -> String { make("MMMMyyyy", calendar: .islamicUmmAlQura).string(from: date) }
+    static func hijri(_ date: Date) -> String { make("dMMMMyyyy", calendar: .islamicUmmAlQura).string(from: HijriDate.adjusted(date)) }
+    static func hijriDay(_ date: Date) -> String { make("d", calendar: .islamicUmmAlQura).string(from: HijriDate.adjusted(date)) }
+    static func hijriMonth(_ date: Date) -> String { make("MMMMyyyy", calendar: .islamicUmmAlQura).string(from: HijriDate.adjusted(date)) }
 
     static func number(_ n: Int) -> String {
         let f = NumberFormatter()

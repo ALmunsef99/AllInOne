@@ -12,6 +12,7 @@ struct PrayerView: View {
     @AppStorage(SharedStore.Keys.iqamaMinutes, store: SharedStore.defaults) private var iqamaMinutes: String = "20,0,20,30,10,20"
     @AppStorage(SharedStore.Keys.iqamaFixed, store: SharedStore.defaults) private var iqamaFixed: String = ",,,,,"
     @AppStorage(SharedStore.Keys.mosqueName, store: SharedStore.defaults) private var mosqueName: String = "جامع الريان"
+    @AppStorage(SharedStore.Keys.hijriOffset, store: SharedStore.defaults) private var hijriOffset = 0
     @State private var dayOffset = 0
 
     private var config: PrayerConfig { PrayerConfig.load() }
@@ -77,7 +78,7 @@ struct PrayerView: View {
             Spacer()
             VStack {
                 Text(dayOffset == 0 ? "اليوم" : Fmt.dayMonth(selectedDay)).font(.headline)
-                Text(Fmt.hijri(selectedDay)).font(.caption).foregroundStyle(.secondary)
+                Text(Fmt.hijri(selectedDay)).font(.caption).foregroundStyle(.secondary).id(hijriOffset)
             }
             .onTapGesture { dayOffset = 0 }
             Spacer()

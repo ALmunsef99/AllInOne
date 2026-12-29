@@ -70,6 +70,7 @@ enum AppSync {
         let config = PrayerConfig.load()
         let enabled = SharedStore.defaults.bool(forKey: SharedStore.Keys.prayerNotifications)
         await NotificationManager.shared.schedulePrayers(config: config, enabled: enabled)
+        NotificationManager.shared.scheduleAdhkar()
 
         if let subs = try? context.fetch(FetchDescriptor<SubscriptionItem>()) {
             subs.forEach { NotificationManager.shared.scheduleSubscription($0) }

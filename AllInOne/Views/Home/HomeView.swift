@@ -8,6 +8,7 @@ struct HomeView: View {
     @Query private var subscriptions: [SubscriptionItem]
     @Query private var goals: [GoalItem]
     @AppStorage(AppKeys.monthlyBudget) private var budget: Double = 0
+    @AppStorage(SharedStore.Keys.hijriOffset, store: SharedStore.defaults) private var hijriOffset = 0
     @State private var completedCount = 0
 
     private var todayTasks: [TaskItem] {
@@ -45,6 +46,7 @@ struct HomeView: View {
                         .buttonStyle(PressableStyle())
                         .appearAnimation(index: 1)
                     tasksCard.appearAnimation(index: 2)
+                    DhikrCard().appearAnimation(index: 3)
                     moneyCard.appearAnimation(index: 3)
                     if !upcomingSubs.isEmpty { subsCard.appearAnimation(index: 4) }
                     if !yearGoals.isEmpty { goalsCard.appearAnimation(index: 5) }
@@ -71,7 +73,7 @@ struct HomeView: View {
         VStack(alignment: .leading, spacing: 4) {
             Text(greeting).font(.title2.bold())
             Text(Fmt.fullDate(Date())).foregroundStyle(.secondary)
-            Text(Fmt.hijri(Date()) + " هـ").font(.footnote).foregroundStyle(.secondary)
+            Text(Fmt.hijri(Date()) + " هـ").font(.footnote).foregroundStyle(.secondary).id(hijriOffset)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }

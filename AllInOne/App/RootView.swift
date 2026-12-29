@@ -70,8 +70,10 @@ struct MoreView: View {
                     tile("الاشتراكات", "repeat.circle", .blue) { SubscriptionsView() }.appearAnimation(index: 3)
                     tile("المنبه", "alarm", .red) { AlarmsView() }.appearAnimation(index: 4)
                     tile("الحاسبة", "plus.forwardslash.minus", .gray) { CalculatorView() }.appearAnimation(index: 5)
-                    tile("القبلة", "location.north.line", .teal) { QiblaView() }.appearAnimation(index: 6)
-                    tile("المساعد الذكي", "sparkles", .indigo) { AssistantView() }.appearAnimation(index: 7)
+                    tile("الزكاة", "banknote", .mint) { ZakatView() }.appearAnimation(index: 6)
+                    tile("الأذكار", "book.closed", .brown) { AdhkarView() }.appearAnimation(index: 7)
+                    tile("القبلة", "location.north.line", .teal) { QiblaView() }.appearAnimation(index: 8)
+                    tile("المساعد الذكي", "sparkles", .indigo) { AssistantView() }.appearAnimation(index: 9)
                 }
                 .padding()
 

@@ -110,6 +110,7 @@ final class CalculatorModel: ObservableObject {
 
 struct CalculatorView: View {
     @StateObject private var model = CalculatorModel()
+    @State private var converting = false
 
     private enum Key: Hashable {
         case digit(String), op(CalculatorModel.Op), clear, back, percent, sign, equals
@@ -136,6 +137,27 @@ struct CalculatorView: View {
     ]
 
     var body: some View {
+        VStack(spacing: 0) {
+            Picker("النوع", selection: $converting) {
+                Text("حاسبة").tag(false)
+                Text("تحويل عملات").tag(true)
+            }
+            .pickerStyle(.segmented)
+            .padding()
+            if converting {
+                // الرقم الموجود في الحاسبة ينتقل للتحويل
+                CurrencyConverterView(initialAmount: Double(model.display) ?? 0)
+            } else {
+                keypad
+            }
+        }
+        .background(Theme.background)
+        .animation(Theme.spring, value: converting)
+        .navigationTitle("الحاسبة")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private var keypad: some View {
         VStack(spacing: 12) {
             Spacer()
             VStack(alignment: .trailing, spacing: 6) {
@@ -165,9 +187,6 @@ struct CalculatorView: View {
         .padding()
         .padding(.bottom, 8)
         .environment(\.layoutDirection, .leftToRight)
-        .background(Theme.background)
-        .navigationTitle("الحاسبة")
-        .navigationBarTitleDisplayMode(.inline)
     }
 
     private func button(_ key: Key) -> some View {

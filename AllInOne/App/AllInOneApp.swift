@@ -14,6 +14,7 @@ struct AllInOneApp: App {
             AppKeys.budgetWarnPercent: 80.0,
             AppKeys.showHijriInCalendar: true
         ])
+        UserDefaults.standard.register(defaults: Adhkar.Keys.defaults)
     }
 
     var body: some Scene {

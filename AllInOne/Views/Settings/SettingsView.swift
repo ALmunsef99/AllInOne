@@ -30,6 +30,7 @@ struct SettingsView: View {
                     }
                 }
                 Toggle("إظهار التاريخ الهجري في التقويم", isOn: $showHijri)
+                HijriOffsetStepper()
             }
 
             Section("الصلاة") {
@@ -76,7 +77,7 @@ struct SettingsView: View {
 
             Section("حول") {
                 LabeledContent("الإصدار", value: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0")
-                Text("كل البيانات محفوظة على جهازك فقط. لا يوجد حساب ولا سيرفر.")
+                Text("كل البيانات محفوظة على جهازك فقط. لا يوجد حساب ولا سيرفر. الإنترنت يُستخدم فقط لجلب أسعار العملات والذهب، وللمساعد الذكي إذا فعّلته.")
                     .font(.footnote).foregroundStyle(.secondary)
             }
         }

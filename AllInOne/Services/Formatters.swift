@@ -45,16 +45,16 @@ enum Fmt {
     static func monthYear(_ date: Date) -> String { formatter("MMMMyyyy").string(from: date) }
     static func dateTime(_ date: Date) -> String { formatter("dMMMjmm").string(from: date) }
 
-    static func hijri(_ date: Date) -> String { formatter("EEEEdMMMMyyyy", calendar: .islamicUmmAlQura).string(from: date) }
-    static func hijriShort(_ date: Date) -> String { formatter("dMMMM", calendar: .islamicUmmAlQura).string(from: date) }
-    static func hijriMonthYear(_ date: Date) -> String { formatter("MMMMyyyy", calendar: .islamicUmmAlQura).string(from: date) }
+    static func hijri(_ date: Date) -> String { formatter("EEEEdMMMMyyyy", calendar: .islamicUmmAlQura).string(from: HijriDate.adjusted(date)) }
+    static func hijriShort(_ date: Date) -> String { formatter("dMMMM", calendar: .islamicUmmAlQura).string(from: HijriDate.adjusted(date)) }
+    static func hijriMonthYear(_ date: Date) -> String { formatter("MMMMyyyy", calendar: .islamicUmmAlQura).string(from: HijriDate.adjusted(date)) }
 
     static func hijriDay(_ date: Date) -> String {
         let f = DateFormatter()
         f.locale = locale
         f.calendar = Calendar(identifier: .islamicUmmAlQura)
         f.dateFormat = "d"
-        return f.string(from: date)
+        return f.string(from: HijriDate.adjusted(date))
     }
 
     /// أيام الأسبوع المختارة بدءاً من السبت

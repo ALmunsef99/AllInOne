@@ -11,6 +11,8 @@ struct CalendarView: View {
     @Query private var subscriptions: [SubscriptionItem]
     @Query private var goals: [GoalItem]
     @AppStorage(AppKeys.showHijriInCalendar) private var showHijri = true
+    @AppStorage(SharedStore.Keys.hijriOffset, store: SharedStore.defaults) private var hijriOffset = 0
+    @State private var showConverter = false
 
     @State private var mode: Mode = .month
     @State private var anchor = Date()          // الشهر/الأسبوع المعروض
@@ -62,11 +64,15 @@ struct CalendarView: View {
                 ToolbarItem(placement: .primaryAction) {
                     Menu {
                         Toggle("إظهار التاريخ الهجري", isOn: $showHijri)
+                        Button { showConverter = true } label: {
+                            Label("تحويل وتعديل الهجري", systemImage: "arrow.left.arrow.right")
+                        }
                         Button { addTask() } label: { Label("مهمة في اليوم المحدد", systemImage: "plus") }
                     } label: { Image(systemName: "ellipsis.circle") }
                 }
             }
             .sheet(item: $newTask) { TaskEditorView(task: nil, initialDate: $0.date) }
+            .sheet(isPresented: $showConverter) { DateConverterView() }
             .sheet(item: $editing) { TaskEditorView(task: $0) }
         }
     }
@@ -89,6 +95,7 @@ struct CalendarView: View {
     }
 
     private var hijriRangeTitle: String {
+        _ = hijriOffset   // قراءته هنا تعيد رسم التقويم عند تعديل الهجري
         if mode == .day { return Fmt.hijri(anchor) + " هـ" }
         let days = mode == .month ? monthDays.compactMap { $0 } : weekDays
         guard let first = days.first, let last = days.last else { return "" }

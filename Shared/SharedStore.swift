@@ -35,6 +35,7 @@ enum SharedStore {
         static let preAdhanMinutes = "prayer.preAdhanMinutes"   // 0 = بدون
         static let preIqamaMinutes = "prayer.preIqamaMinutes"
         static let prePrayerSound = "prayer.preSound"
+        static let hijriOffset = "calendar.hijriOffset"         // أيام زيادة أو نقص
         static let mosqueName = "prayer.mosqueName"
         static let iqamaMinutes = "prayer.iqamaMinutes"   // "20,0,20,30,10,20"
         static let iqamaFixed = "prayer.iqamaFixed"       // ",,13:15,,,"

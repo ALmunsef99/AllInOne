@@ -10,7 +10,12 @@ final class NotificationManager: NSObject, UNUserNotificationCenterDelegate {
 
     static let alarmCategory = "ALARM"
     static let snoozeAction = "SNOOZE"
-    static let prayerDaysToSchedule = 6
+    /// كل نوع تنبيه مسبق يقلل أيام الأذان المجدولة بيوم، حتى نبقى ضمن حد iOS (٦٤ إشعاراً)
+    static var prayerDaysToSchedule: Int {
+        let store = SharedStore.defaults
+        return 6 - (store.integer(forKey: SharedStore.Keys.preAdhanMinutes) > 0 ? 1 : 0)
+                 - (store.integer(forKey: SharedStore.Keys.preIqamaMinutes) > 0 ? 1 : 0)
+    }
     static let preAlertDaysToSchedule = 2
 
     func configure() {
@@ -189,6 +194,33 @@ final class NotificationManager: NSObject, UNUserNotificationCenterDelegate {
                     body: "حسب التوقيت المحلي لمدينة \(config.cityName)",
                     sound: sound,
                     trigger: dateTrigger(time.date))
+            }
+        }
+    }
+
+    // MARK: - الأذكار
+
+    /// ذكر عشوائي بوقت عشوائي لكل يوم من الأسبوع. متكرر أسبوعياً حتى يستمر لو ما انفتح التطبيق
+    func scheduleAdhkar() {
+        let maxPerDay = 3
+        center.removePendingNotificationRequests(withIdentifiers: (1...7).flatMap { day in
+            (0..<maxPerDay).map { "dhikr-\(day)-\($0)" }
+        })
+        let defaults = UserDefaults.standard
+        guard defaults.bool(forKey: Adhkar.Keys.enabled) else { return }
+        let count = min(max(defaults.integer(forKey: Adhkar.Keys.perDay), 1), maxPerDay)
+        let from = defaults.integer(forKey: Adhkar.Keys.fromHour) * 60
+        let to = max(defaults.integer(forKey: Adhkar.Keys.toHour) * 60, from + 60)
+        let part = (to - from) / count
+        let sound = SoundLibrary.notificationSound(named: defaults.string(forKey: Adhkar.Keys.sound) ?? SoundLibrary.systemDefault)
+        let picks = Adhkar.all.shuffled()
+        for day in 1...7 {
+            for index in 0..<count {
+                let dhikr = picks[((day - 1) * count + index) % picks.count]
+                let minute = from + part * index + Int.random(in: 0..<part)
+                let comps = DateComponents(hour: minute / 60, minute: minute % 60, weekday: day)
+                add(id: "dhikr-\(day)-\(index)", title: "ذكر", body: dhikr.text, sound: sound,
+                    trigger: UNCalendarNotificationTrigger(dateMatching: comps, repeats: true))
             }
         }
     }
